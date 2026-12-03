@@ -1,0 +1,24 @@
+/* 英文界面的排版：照搬课程版 en/english.css，只在 <html lang="en"> 时生效 */
+/* Keep the print aesthetic while giving English labels room to wrap. */
+html[lang="en"] .stage { --han: Georgia, 'Times New Roman', serif; --song: Georgia, 'Times New Roman', serif; }html[lang="en"] .cart { writing-mode: horizontal-tb; max-width: 125px; font-size: 20px; line-height: 1.15; letter-spacing: 0; padding: 12px 9px; }html[lang="en"] .cal-head, html[lang="en"] .cal-unit, html[lang="en"] .cal-foot, html[lang="en"] .btn, html[lang="en"] .depot-head b, html[lang="en"] .depot-head span, html[lang="en"] .nametag, html[lang="en"] .ds-head b, html[lang="en"] .ds-head button, html[lang="en"] .sheet h2 { letter-spacing: 0; text-indent: 0; }html[lang="en"] .cal-head { font-size: 12px; }html[lang="en"] .cal-unit { font-size: 12px; }html[lang="en"] .cal-foot { font-size: 9px; line-height: 1.25; padding-inline: 4px; }html[lang="en"] .depot-head { flex-wrap: wrap; gap: 2px; min-height: 38px; }html[lang="en"] .depot-head b { font-size: 14px; }html[lang="en"] .depot-head span { width: 100%; font-size: 11px; }html[lang="en"] .depot-head span em { font-size: 13px; }html[lang="en"] .btn { font-size: 17px; }html[lang="en"] .sheet h2 { font-size: 22px; }html[lang="en"] .c-msg { overflow-wrap: anywhere; }html[lang="en"] .nametag { font-size: 15px; }/* Reserve separate vertical space for the heading, tubes, and launch button. */
+html[lang="en"] .depot {
+  height: 184px;
+  display: grid;
+  grid-template-rows: 40px 76px 1fr;
+}html[lang="en"] .depot-head { align-content: start; min-height: 0; }html[lang="en"] .depot-row { height: 76px; min-height: 0; align-items: flex-start; }html[lang="en"] .depot-row .dp { min-height: 66px; justify-content: flex-start; }html[lang="en"] .depot-row .dp-name { flex: none; line-height: 16px; }html[lang="en"] .frame, html[lang="en"] .sprites { bottom: calc(196px + var(--sb)); }html[lang="en"] .say { bottom: calc(206px + var(--sb) + 142px * var(--k)); }
+
+/* Short viewports need a side column for hints, clear of the calendar. */
+@media (max-height: 740px) {html[lang="en"] .say {
+    left: 24px;
+    right: auto;
+    top: calc(150px + var(--st));
+    bottom: auto;
+    width: min(176px, calc(100% - 184px));
+    max-width: none;
+    font-size: 12.5px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    transform-origin: 0 50%;
+  }html[lang="en"] .say::after { display: none; }
+}html[lang="en"] .sheet { position:relative; gap:8px; }html[lang="en"] .sheet .sheet-close { position:absolute; top:8px; right:10px; width:36px; height:36px; border:0; background:transparent; color:var(--ink); font:24px Georgia,serif; }html[lang="en"] .sheet h2 { padding-inline:28px; }html[lang="en"] .sheet label small { color:#625747; font-weight:normal; }
+

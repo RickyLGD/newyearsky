@@ -1,0 +1,260 @@
+/* 正式版新加的小元素：全部沿用放烟花面板的纸、墨线、赭黄小圆钮，不加新颜色 */
+.sheet-note { margin: -4px 0 0; font: 400 14px/1.65 var(--han); color: #6b6257; text-align: center; letter-spacing: .02em; }
+.linkbox { display: flex; gap: 8px; align-items: stretch; }
+.linkbox input { flex: 1; min-width: 0; font-size: 14px !important; padding: 9px 10px !important; color: #4a4239 !important; }
+.pill { flex: none; padding: 6px 16px 5px; border: 2px solid var(--ink); border-radius: 999px; background: var(--ochre); color: var(--ink); font: 400 15px/1.2 var(--han); letter-spacing: .1em; box-shadow: 2px 2px 0 var(--ink); }
+.pill:active { transform: translate(2px, 2px); box-shadow: none; }
+.fuse:disabled { opacity: .75; }
+/* 语言切换：夜空正上方一颗小圆钮，和仓库里的“全部”同一个样子 */
+.lang-btn { position: absolute; z-index: 8; left: 50%; top: calc(14px + var(--st)); translate: -50% 0; min-width: 44px; min-height: 30px; padding: 4px 12px 3px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink); font: 400 13px/1.3 var(--han); letter-spacing: .06em; box-shadow: 2px 2px 0 var(--ink); }
+.lang-btn::before { content: ''; position: absolute; inset: -8px -4px; }
+/* 测试开关：只有 ?dev= 时出现 */
+.dev-bar { position: absolute; z-index: 9; left: 16px; bottom: calc(178px + var(--sb)); display: flex; gap: 6px; align-items: center; padding: 4px 6px; background: rgba(29, 26, 23, .82); border-radius: 8px; font: 700 11px -apple-system, "PingFang SC", sans-serif; color: #f2e6cf; white-space: nowrap; }
+.dev-bar[hidden] { display: none; }
+.dev-bar b { color: #e8a93a; letter-spacing: .1em; }
+.dev-bar button { padding: 4px 8px; border: 1px solid #6b6257; border-radius: 6px; background: #2a2622; color: #f2e6cf; font: inherit; }
+
+/* ===== 第 1 轮设计：只用原有五色和纸、墨线，不加新风格 ===== */
+/* 长按：除输入框外一律不弹系统菜单 */
+.stage, .stage * { -webkit-touch-callout: none; }
+.stage textarea, .stage input { -webkit-touch-callout: default; }
+/* 键盘弹起时，面板整体往上让出键盘的高度（--kb 由页面按 visualViewport 算） */
+.sheet-wrap { padding-bottom: var(--kb, 0px); transition: padding-bottom .2s ease-out; }
+.sheet-wrap .sheet { max-height: calc(100% - 8px); overscroll-behavior: contain; }
+/* 面板右上角的关闭：一枚墨线小圆章，手指够得着 44px */
+.sheet { position: relative; }
+.sheet-close { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: 400 26px/1 Georgia, serif; display: grid; place-items: center; }
+.sheet-close::before { content: ''; position: absolute; inset: 8px; border: 1.5px solid var(--ink); border-radius: 50%; opacity: .55; }
+.sheet-close:active { transform: scale(.9); }
+.sheet h2 { padding-inline: 40px; line-height: 1.25; }
+/* 输入框：聚焦时墨线加粗、底色更亮一点；字数计在右下角 */
+.sheet textarea:focus, .sheet input:not([readonly]):focus { background: #fffaf0; box-shadow: 2px 2px 0 var(--ink); }
+.msg-box { position: relative; }
+.msg-box textarea { display: block; padding-bottom: 20px !important; }
+.msg-count { position: absolute; right: 9px; bottom: 5px; font: 700 11px/1 var(--num); color: #8a8073; pointer-events: none; font-variant-numeric: tabular-nums; }
+.msg-count.full { color: var(--red); }
+.sheet textarea::placeholder, .sheet input::placeholder { color: #9a8f80; font-weight: 400; }
+.quick button.on { background: var(--ochre); box-shadow: 2px 2px 0 var(--ink); transform: translate(-1px, -1px); }
+.pill.ok { background: var(--paper); }
+/* 主按钮：按下有压感；发射台待命时轻轻呼吸，提示“按住这里”；等待时变淡 */
+.btn.is-hold:not(.burning) { animation: holdHint 1.4s ease-in-out infinite; }
+@keyframes holdHint { 50% { box-shadow: 3px 3px 0 var(--ink), 0 0 0 5px rgba(232, 169, 58, .55); } }
+.btn.is-wait { opacity: .78; }
+.fuse:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.fuse { transition: transform .07s, box-shadow .07s; }
+.dp:active .dp-art { transform: translateY(-5px) scale(1.08); }
+button:focus-visible, .lang-btn:focus-visible { outline: 2.5px dashed var(--ochre); outline-offset: 3px; }
+/* 提示条：能换行，不再在窄屏上被裁掉；有面板时挪到上方，不挡输入框 */
+.toast { max-width: calc(100% - 48px); white-space: normal; text-align: center; font: 700 14px/1.5 var(--song); padding: 9px 16px 8px; border: 2px solid var(--paper); box-shadow: 3px 3px 0 rgba(29, 26, 23, .35); bottom: auto; top: 46%; /* 夜空中段：不挡发射台、不挡仓库 */ animation: toastIn .28s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } }
+.stage:has(.sheet-wrap:not([hidden])) .toast, .stage:has(.card-wrap:not([hidden])) .toast { bottom: auto; top: calc(64px + var(--st)); }
+/* 题签：名字长时字号收一点，竖排不顶出画面 */
+.cart[data-len="l"] { font-size: 20px; letter-spacing: .08em; }
+.cart[data-len="xl"] { font-size: 17px; letter-spacing: .04em; }
+html[lang="en"] .cart[data-len] { font-size: 18px; }
+/* 年兽气泡：字距、行距再松一点，读起来不挤 */
+.say { letter-spacing: .03em; line-height: 1.55; }
+/* 祝福卡：中文行宽、行距 */
+.c-msg { letter-spacing: .04em; line-height: 1.65; word-break: break-word; }
+.card-close { min-height: 44px; }
+.card-close:active { transform: translate(2px, 2px); }
+/* 仓库标题行：小字再清楚一点 */
+.depot-head span { color: #5e564c; }
+.dp-name { letter-spacing: .02em; }
+/* 开发面板（只在假后台模式出现）：右边一枚小签，点开才展开，不挡画面 */
+.mock-dev { position: absolute; z-index: 60; right: 0; top: calc(46% + var(--st)); font: 12px/1.4 -apple-system, "PingFang SC", sans-serif; color: #f2e6cf; -webkit-user-select: none; user-select: none; }
+.mock-dev[hidden] { display: none; }
+.md-tab { display: block; margin-left: auto; padding: 5px 7px; border: 0; border-radius: 6px 0 0 6px; background: rgba(29, 26, 23, .78); color: #e8a93a; font: 700 10px/1.2 -apple-system, sans-serif; letter-spacing: .06em; writing-mode: vertical-rl; }
+.mock-dev.open { left: 8px; }
+.mock-dev.open .md-tab { writing-mode: horizontal-tb; border-radius: 6px 6px 0 0; }
+.md-body { padding: 8px 10px 10px; background: rgba(29, 26, 23, .94); border-radius: 8px 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.md-body p { margin: 0; } .md-body b { color: #e8a93a; } .md-body code { color: #9fb6e8; }
+.md-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.md-row button { padding: 5px 8px; border: 1px solid #6b6257; border-radius: 6px; background: #2a2622; color: #f2e6cf; font: inherit; }
+.md-row button.on { background: #e8a93a; color: #1d1a17; border-color: #e8a93a; font-weight: 700; }
+.md-row button.danger { border-color: #d8402b; color: #ef8f86; }
+/* 英文：大字距是给汉字用的，英文单词撑开就断行了 */
+html[lang="en"] .fuse { letter-spacing: .02em; font-size: 19px; }
+html[lang="en"] .c-top { letter-spacing: .12em; text-indent: .12em; font-size: 16px; }
+html[lang="en"] .card-close { letter-spacing: .04em; text-indent: 0; }
+html[lang="en"] .pill { letter-spacing: 0; }
+html[lang="en"] .c-msg { letter-spacing: 0; line-height: 1.4; }
+html[lang="en"] .stage .sheet .sheet-close { width: 44px; height: 44px; right: 8px; font: 400 26px/1 Georgia, serif; }
+/* 仓库里的名字不再挤成一串：每格给足名字的宽度 */
+.depot-row .dp { width: 48px; } .depot-row { gap: 2px; } .depot-row .dp-name { max-width: 46px; }
+html[lang="en"] .dp.done::after { content: 'Lit'; font-family: Georgia, serif; font-size: 10px; letter-spacing: .04em; }
+
+/* ===== 第 2 轮设计 ===== */
+/* P0-1 纸条提示：只在面板/卡片开着、年兽被挡住时出现。米白纸、墨线框、左边一颗朱红小印，微微歪着 */
+.toast { background: var(--paper); color: var(--ink); border: 2px solid var(--ink); border-radius: 2px;
+  box-shadow: 3px 3px 0 var(--ink); padding: 8px 14px 7px 32px; rotate: -1.2deg; text-align: left;
+  font: 700 14px/1.5 var(--song); max-width: min(300px, calc(100% - 48px)); width: max-content;
+  text-wrap: balance; line-break: strict; }
+.toast::before { content: ''; position: absolute; left: 10px; top: 50%; width: 13px; height: 13px; margin-top: -7px;
+  background: var(--red); border: 1.5px solid var(--ink); rotate: 8deg; }
+/* 年兽气泡：两行均衡，标点不打头 */
+.say { text-wrap: balance; line-break: strict; }
+/* 就地错误：框变朱红、左右抖一下，下面一行小红字 */
+.sheet input.bad, .sheet textarea.bad { border-color: var(--red); box-shadow: 2px 2px 0 var(--red); animation: fieldShake .32s cubic-bezier(.36, .07, .19, .97); }
+@keyframes fieldShake { 20% { translate: -5px 0; } 40% { translate: 4px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
+.field-err { margin: -6px 0 0; font: 700 13px/1.4 var(--song); color: var(--red); }
+.field-err[hidden] { display: none; }
+
+/* P0-2 零点仪式：撕下来的那页和黄历同一个盒子，不跟着零点后的缩小走 */
+.cal.cal-tear { z-index: 6; pointer-events: none; transform-origin: 100% 0; transition: none; }
+.is-after .cal.cal-tear { scale: 1; }
+@media (max-height: 680px) { .is-after .cal.cal-tear { scale: .84; } }
+@media (max-height: 600px) { .is-after .cal.cal-tear { scale: .74; } }
+.nian.leap .n-bob { animation: nLeap .7s cubic-bezier(.3, 0, .4, 1) 3; }
+@keyframes nLeap { 0%, 100% { transform: translateY(0) scale(1.06, .94); } 45% { transform: translateY(-26px) scale(.95, 1.06); } }
+/* 零点后主按钮外圈呼吸几下：提示“从这里开始” */
+.btn.hint:not(.is-hold) { animation: holdHint 1.4s ease-in-out infinite; }
+
+/* P0-3 刚放完：遮罩淡一点，卡片后面的烟花还看得见 */
+.card-wrap.fresh { background: rgba(12, 16, 44, .16); }
+
+/* P0-4 邀请面板：大红按钮在上，邀请链接一行小的 */
+.sheet .linkbox input { font-size: 13px !important; color: #6b6257 !important; }
+.pill-ghost { align-self: center; background: none; box-shadow: none; border-style: dashed; border-width: 1.5px; font-size: 14px; }
+.wx-guide { position: absolute; inset: 0; z-index: 65; background: rgba(12, 16, 44, .8); color: var(--paper); display: flex; flex-direction: column; align-items: flex-end; padding: calc(2px + var(--st)) 14px 0; }
+.wx-guide[hidden] { display: none; }
+.wx-arrow { width: 96px; height: 120px; margin-right: 8px; fill: none; stroke: var(--paper); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: url(#edge); animation: wxPoint 1.3s ease-in-out infinite; }
+@keyframes wxPoint { 50% { translate: 5px -6px; } }
+.wx-guide-text { align-self: center; margin: 18px 0 22px; font: 400 23px/1.6 var(--han); letter-spacing: .08em; text-align: center; }
+.wx-guide-text .wx-sub { font-size: 17px; letter-spacing: .04em; }
+.wx-guide .pill { align-self: center; }
+html[lang="en"] .wx-guide-text { letter-spacing: 0; font-size: 21px; }
+
+/* P0-5 朋友看自己那张卡：底部一行小字 */
+.c-note { margin: 0 22px; font: 700 12.5px/1.5 var(--song); color: #6b6257; text-align: center; }
+
+/* P0-6 放进仓库：飞行中的那支筒 */
+.fly-tube { position: absolute; z-index: 25; pointer-events: none; line-height: 0; transform-origin: 50% 50%; }
+.fly-tube img { width: 100%; height: 100%; }
+.dp-art { transform-origin: 50% 100%; }
+
+/* P0-7 面板的主按钮贴在面板底部：内容多、键盘弹起时也一直看得见（只给最后一颗按钮，中间的按钮不贴） */
+.sheet > .fuse:last-child { position: sticky; bottom: 0; z-index: 2; flex: none; box-shadow: 3px 3px 0 var(--ink), 0 14px 0 12px var(--paper); }
+@media (max-height: 640px) {
+  .sheet { gap: 8px; padding-top: 12px; }
+  .sheet h2 { font-size: 20px; letter-spacing: .14em; }
+  .sheet .ink-sw.pic { padding: 3px 4px 1px; font-size: 10.5px; }
+  .sheet .ink-sw.pic img { width: 22px; height: 46px; }
+  .shape-sw { font-size: 17px; }
+  .quick button { padding: 5px 10px; font-size: 12.5px; }
+  .msg-box textarea { height: 76px; }
+  .sheet input { padding-block: 7px !important; }
+  .sheet > .fuse { height: 48px; font-size: 19px; }
+  .sheet-close { top: 2px; }
+}
+
+/* P1-3 仓库：匿名的盖一枚朱红“贺”字小印；筒上了发射台，那格留一个虚线轮廓 */
+.dp-name.dp-anon { display: grid; place-items: center; width: 16px; height: 16px; max-width: none; margin: 2px auto 0; padding: 0; background: var(--red); color: var(--paper); border: 1px solid var(--ink); font: 400 11px/1 var(--han); letter-spacing: 0; rotate: 5deg; }
+/* 正在发射台上的那支：仓库里留一个淡淡的影子，不画虚线框 */
+.dp.out .dp-art { visibility: visible; }
+.dp.out .dp-art img { opacity: .22; filter: grayscale(.4); }
+.depot-finale { border: 0; background: none; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-decoration: underline dotted 1.5px; text-underline-offset: 3px; }
+.ds-head { position: relative; padding-right: 48px; min-height: 30px; }
+.ds-head .sheet-close { top: -9px; right: -8px; }
+html[lang="en"] .ds-head .sheet-close { font: 400 26px/1 Georgia, serif; letter-spacing: 0; }
+/* 零点前点筒：冒出一枚小封条 */
+.dp-seal { position: absolute; left: 50%; top: 10px; translate: -50% 0; z-index: 2; padding: 2px 5px 1px; border: 1.5px solid var(--red); background: var(--paper); color: var(--red); font: 400 11px/1.2 var(--han); white-space: nowrap; pointer-events: none; animation: sealPop 1.4s ease both; }
+@keyframes sealPop { 0% { opacity: 0; transform: scale(1.6) rotate(-14deg); } 14% { opacity: 1; transform: scale(1) rotate(-8deg); } 80% { opacity: 1; transform: rotate(-8deg); } 100% { opacity: 0; transform: translateY(-8px) rotate(-8deg); } }
+
+/* P1-4 收尾卡：写满署名的“全家福” */
+.card-wrap.finale .card { width: min(300px, calc(100vw - 40px)); max-height: calc(100% - 20px); }
+.card-wrap.finale .card-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.card-wrap.finale .card-close { flex: none; }
+.f-big { margin: 18px 18px 12px; font: 900 21px/1.5 var(--song); text-align: center; letter-spacing: .04em; }
+.f-big em { font: 700 30px/1 var(--num); font-style: normal; color: var(--red); margin: 0 4px; }
+.f-names { margin: 0 16px 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.f-names span { padding: 2px 7px 1px; border: 1.5px solid var(--ink); font: 700 13px/1.4 var(--song); background: #fbf3e1; }
+.f-names span:nth-child(3n+1) { rotate: -1.5deg; } .f-names span:nth-child(3n+2) { rotate: 1deg; }
+.f-names .f-anon { border-style: dashed; color: #6b6257; }
+.f-foot { margin: 12px 0 0; font: 400 12px/1 var(--han); letter-spacing: .3em; text-indent: .3em; color: #8a8073; text-align: center; }
+html[lang="en"] .f-big { letter-spacing: 0; font-size: 20px; }
+html[lang="en"] .f-foot { letter-spacing: .06em; text-indent: 0; }
+
+/* P1-5 常用祝福右侧渐隐，提示还能滑；滑到底渐隐消失 */
+.quick { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.quick.end { -webkit-mask-image: none; mask-image: none; }
+/* 纸面板的说明文字：宋体、不撑字距、数字不斜 */
+.sheet-note { font: 700 14px/1.6 var(--song); letter-spacing: 0; color: #5e564c; }
+
+/* 花型缩略图（第 3 轮 P0-5）：一枚靛蓝圆里放这一组的第一张烟花图，34px，一眼能认（团花=梅花、垂柳=金柳、星光=星星） */
+.sheet .shapes { gap: 6px; }
+.shape-sw { display: inline-flex; align-items: center; gap: 5px; height: 44px; padding: 0 9px 0 3px; flex: none; font-size: 18px; white-space: nowrap; } /* 名字不竖着折成“团 / 花” */
+.shape-sw .sh-ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--indigo); border: 1.5px solid var(--ink); overflow: hidden; }
+.shape-sw .sh-ic img { width: 31px; height: 31px; object-fit: contain; }
+html[lang="en"] .shape-sw { font-size: 14px; padding-right: 8px; gap: 4px; }
+html[lang="en"] .shape-sw .sh-ic { width: 30px; height: 30px; } html[lang="en"] .shape-sw .sh-ic img { width: 27px; height: 27px; }
+@media (max-height: 640px) { .shape-sw { height: 38px; font-size: 17px; } .shape-sw .sh-ic { width: 30px; height: 30px; } .shape-sw .sh-ic img { width: 27px; height: 27px; } }
+
+/* 气泡和名牌不打架：发射台上有名牌时，年兽的气泡往上让一截 */
+.say { transition: translate .25s ease; }
+.stage:has(#nametag.keep:not([hidden])) .say { translate: 0 -46px; }
+html[lang="zh-CN"] .say { max-width: 196px; }
+@media (max-height: 680px) { html[lang="zh-CN"] .say { max-width: 188px; } }
+.sheet-note { text-wrap: balance; }
+/* 面板内容放不下（小屏、键盘弹起）时是整块滚动，不是把每一行压扁：常用祝福那一行以前会被压到只剩一条边 */
+.sheet > * { flex-shrink: 0; }
+
+/* ===== 第 3 轮设计 ===== */
+/* P0-1 仓库标题永远一行：左边“烟花仓库”不折；右边窄屏只留数字和“全部”，名字太长时省略号收尾（“全部”按钮不被挤掉） */
+html:not([lang="en"]) .depot-head { flex-wrap: nowrap; white-space: nowrap; }
+html:not([lang="en"]) .depot-head > b { flex: none; }
+.depot-head > span { display: flex; align-items: baseline; justify-content: flex-end; min-width: 0; }
+.depot-head .dh-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.depot-head .depot-all { flex: none; }
+.depot-head i.lead { font-style: normal; }
+@media (max-width: 419px) { .depot-head i.lead { display: none; } }
+html[lang="en"] .depot-head .dh-txt { white-space: normal; }
+
+/* P0-3 题签、黄历零点后缩小：只在完整版零点仪式里有动画，等撕页落走（1.7 秒）再缩 */
+.stage.cheering .cart, .stage.cheering .cal:not(.cal-tear) { transition: scale .6s cubic-bezier(.3, 0, .3, 1) 1.7s; }
+/* 零点大印章：朱红底、纸白字、墨线外框 + 纸白内框，歪 -6°，和“贺”字印、祝福卡同一套语言 */
+.ny-stamp { position: absolute; left: 50%; top: calc(36% + var(--st)); z-index: 7; transform: translate(-50%, -50%) rotate(-6deg); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 22px 10px; background: var(--red); color: var(--paper);
+  border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); filter: url(#edge); }
+.ny-stamp::before { content: ''; position: absolute; inset: 5px; border: 1.5px solid var(--paper); pointer-events: none; }
+.ny-stamp b { font: 400 44px/1.1 var(--han); letter-spacing: .14em; text-indent: .14em; white-space: nowrap; }
+.ny-stamp span { font: 900 20px/1.2 var(--song); letter-spacing: .3em; text-indent: .3em; white-space: nowrap; }
+@media (max-height: 600px) { .ny-stamp { left: 45%; padding: 10px 18px 8px; } .ny-stamp b { font-size: 36px; } .ny-stamp span { font-size: 17px; } }
+html[lang="en"] .ny-stamp b { font-size: 34px; letter-spacing: .02em; text-indent: 0; }
+html[lang="en"] .ny-stamp span { font-size: 18px; letter-spacing: .04em; text-indent: 0; }
+
+/* P0-6 加载中：题签、黄历先不出现，免得闪“我的跨年夜空 / 距元旦 30 天” */
+.is-loading .cart, .is-loading .cal { visibility: hidden; }
+
+/* P1-1 收尾卡：夜空不压暗，截图干净；同名合并的“×2” */
+.card-wrap.finale { background: none; }
+.f-names span i { font: 700 12px/1 var(--num); font-style: normal; color: var(--red); margin-left: 3px; }
+
+/* P1-2 放进仓库：筒在飞时那格完全空着；落地后筒先出现，名字“我的”再过 0.4 秒出现 */
+.dp.landing { visibility: hidden; }
+.dp.landed .dp-name { visibility: hidden; }
+
+/* P1-3 中文只在标点、空格后换行（不拆“火锅”“北京时间”）；太长放不下一行的才在字间断 */
+.c-msg, .sheet-note { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; text-wrap: balance; }
+html[lang="en"] .c-msg { word-break: normal; }
+
+/* P1-4 “全部”页标题的数字：和仓库标题一样用 Bodoni 正体朱红，不再跟着楷体回退成斜体 */
+.ds-head b em { font: 700 22px/1 var(--num); font-style: normal; color: var(--red); margin: 0 2px; letter-spacing: 0; }
+@media (max-height: 600px) { html[lang="en"] .ny-stamp { left: 43%; } html[lang="en"] .ny-stamp b { font-size: 29px; } html[lang="en"] .ny-stamp span { font-size: 16px; } }
+/* 卡片（祝福卡、收尾卡）开着时年兽不说话：气泡会从卡片边上露出半截字，截图不干净。卡片关了气泡照常回来 */
+.stage:has(#cardWrap:not([hidden])) .say { visibility: hidden; }
+/* P1-5 英文气泡：英文句子比中文长，176px 宽要折三四行；放宽到两行能说完 */
+html[lang="en"] .say { max-width: 236px; }
+@media (max-height: 740px) { html[lang="en"] .stage .say { width: min(214px, calc(100% - 150px)); } } /* en.css 在 app.css 之后加载，这里提高一级优先级 */
+/* 定稿 F1：收尾卡只占夜空那一块（#frame：上 12px、下 168px + 安全区），底边不压仓库和主按钮；只管 .finale，祝福卡不动 */
+.card-wrap.finale { padding: 12px 26px calc(168px + var(--sb)); }
+html[lang="en"] .card-wrap.finale { padding-bottom: calc(196px + var(--sb)); } /* 英文仓库高两行，夜空底边在 196px（en.css） */
+/* 矮屏（375×560 这类）：整体缩一号，去掉和题签重复的页脚小字，让题签和孔明灯露出来 */
+@media (max-height: 700px) {
+  .card-wrap.finale .card { scale: .9; max-height: calc((100% - 8px) / .9); }
+  .card-wrap.finale .f-foot { display: none; }
+  .card-wrap.finale .f-big { margin: 14px 14px 10px; font-size: 19px; }
+  html[lang="en"] .card-wrap.finale .f-big { font-size: 18px; }
+  .card-wrap.finale .f-names { margin-bottom: 10px; }
+}
+.owner-note { margin: 2px 0 0; padding-top: 10px; border-top: 1.5px solid rgba(29, 26, 23, .25); font: 400 13px/1.6 var(--song); color: #6b6257; text-align: center; }

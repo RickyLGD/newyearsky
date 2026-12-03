@@ -1,0 +1,47 @@
+/* New Year Sky: the living sky. Lanterns, shooting stars and twinkling stars share one layer
+   between the printed scene and the tubes. Everything moves with transform and opacity only,
+   so phones animate it on the GPU without redrawing the page. */
+.ambient { pointer-events: none; z-index: 1; }
+.amb-box { position: absolute; left: 50%; bottom: 0; width: 366px; height: 652px; transform-origin: 50% 100%; transform: translateX(-50%) scale(var(--amb-k, 1)); }
+
+/* Paper lanterns rise from the rooftops into the open sky, swaying as they go */
+.lantern { position: absolute; width: 0; height: 0; opacity: 0; will-change: transform, opacity; animation: lanternRise var(--period) linear var(--delay) infinite; }
+.lantern-sway { position: absolute; left: 0; top: 0; animation: lanternSway var(--sway) ease-in-out infinite alternate; }
+.lantern svg { position: absolute; left: calc(var(--size) / -2); top: calc(var(--size) * -0.6); width: var(--size); height: calc(var(--size) * 1.2); overflow: visible; }
+.lantern-glow { position: absolute; left: calc(var(--size) * -1.1); top: calc(var(--size) * -1.1); width: calc(var(--size) * 2.2); height: calc(var(--size) * 2.2); border-radius: 50%; background: radial-gradient(closest-side, rgba(250, 205, 120, .7), rgba(250, 205, 120, .22) 55%, transparent); animation: lanternFlicker 2.3s ease-in-out infinite alternate; }
+@keyframes lanternRise {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  7% { opacity: .95; }
+  82% { opacity: .9; }
+  100% { transform: translateY(var(--rise)) scale(.8); opacity: 0; }
+}
+@keyframes lanternSway { from { transform: translateX(-7px) rotate(-4deg); } to { transform: translateX(7px) rotate(4deg); } }
+@keyframes lanternFlicker { from { opacity: .55; } to { opacity: 1; } }
+
+/* Shooting stars streak through the same band of sky the lanterns float in */
+.meteor { position: absolute; width: 58px; height: 2px; opacity: 0; transform-origin: 0 50%; background: linear-gradient(to right, #f2e6cf, #e8a93a 40%, transparent); will-change: transform, opacity; animation: meteorStreak var(--dur, 950ms) cubic-bezier(.3, .1, .6, 1) both; }
+.meteor::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; background: #f2e6cf; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+@keyframes meteorStreak {
+  0% { transform: translate(0, 0) rotate(-27deg) scaleX(.3); opacity: 0; }
+  14% { opacity: 1; }
+  70% { opacity: .85; }
+  100% { transform: translate(-118px, 60px) rotate(-27deg) scaleX(1); opacity: 0; }
+}
+
+/* A few stars breathe */
+.twinkle { position: absolute; width: 9px; height: 9px; margin: -4.5px; background: #f2e6cf; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: twinkle var(--t) ease-in-out var(--d) infinite alternate; }
+.twinkle.gold { background: #e8bc70; }
+@keyframes twinkle { from { opacity: .12; transform: scale(.6); } to { opacity: 1; transform: scale(1.15); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lantern { animation: none; opacity: .9; transform: translateY(calc(var(--rise) * var(--at))); }
+  .lantern-sway, .lantern-glow, .twinkle { animation: none; }
+  .meteor { display: none; }
+}
+
+/* 孔明灯可以点：灯身接住点按，灯火一亮、往上一蹿 */
+.lantern svg { pointer-events: auto; cursor: pointer; }
+.lantern-sway.flare { animation: lanternSway var(--sway) ease-in-out infinite alternate, lanternFlare 1.1s cubic-bezier(.2, .7, .3, 1); }
+.lantern-sway.flare .lantern-glow { animation: lanternFlareGlow 1.1s ease-out; }
+@keyframes lanternFlare { 0% { translate: 0 0; scale: 1; } 25% { translate: 0 -14px; scale: 1.25; } 100% { translate: 0 0; scale: 1; } }
+@keyframes lanternFlareGlow { 0% { opacity: 1; scale: 1.6; } 100% { opacity: .7; scale: 1; } }
