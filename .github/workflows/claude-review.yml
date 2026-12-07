@@ -1,0 +1,75 @@
+# Claude reviews every pull request and every direct push to main against .github/claude-review.md.
+# Setup: Settings → Secrets and variables → Actions → New repository secret. Add ONE of these:
+#   CLAUDE_CODE_OAUTH_TOKEN  uses your Claude Pro/Max plan (run `claude setup-token` in a terminal to get it)
+#   ANTHROPIC_API_KEY        pay per use with a Claude Console API key
+name: Claude review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['**/*.png', '**/*.jpg', '**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.png', '**/*.jpg', '**/*.md']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    # Plain checks, no AI, a few seconds. A red X here means something is wrong on the live site.
+    name: Secrets and test switches
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: No secret keys in the repo
+        run: |
+          if git grep -nIE 'sb_secret_[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|eyJhbGciOi[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}'; then
+            echo "::error::A secret key is in the repo. Delete it, then rotate that key in Supabase or the Claude Console (it is already public)."
+            exit 1
+          fi
+      - name: Test switches are off
+        run: |
+          grep -Eq '^[[:space:]]*allowDev:[[:space:]]*false' config.js || { echo "::error file=config.js::allowDev must be false on the live site"; exit 1; }
+          grep -Eq '^[[:space:]]*mock:[[:space:]]*false' config.js     || { echo "::error file=config.js::mock must be false on the live site"; exit 1; }
+      - name: Game page keeps its security policy
+        run: |
+          grep -q 'http-equiv="Content-Security-Policy"' sky.html || { echo "::error file=sky.html::the Content-Security-Policy meta tag is gone"; exit 1; }
+          if grep -nE '<script[^>]*>' sky.html | grep -v 'src='; then
+            echo "::error file=sky.html::inline <script> in sky.html is blocked by the CSP; move it into a .js file"; exit 1
+          fi
+
+  review:
+    name: Claude review
+    # Only this repo's own branches. PRs from forks are skipped: their text could steer the reviewer, and they would spend your quota.
+    if: >-
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      && !contains(github.event.head_commit.message, 'Merge pull request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          prompt: |
+            Repository: ${{ github.repository }}. Read .github/claude-review.md first and follow it exactly.
+            ${{ github.event_name == 'pull_request' && format('Review pull request #{0}. Get the change with `gh pr diff {0}`; read whole files when you need context. Put each finding as an inline comment on its line, then post one summary comment with `gh pr comment {0} --body-file review.md` (write review.md first). If there is nothing to report, the summary says "No issues found."', github.event.pull_request.number) || format('Review what was just pushed to main: run `git diff {0} {1}` (if the first hash is all zeros or unknown, run `git show {1}` instead). If you find anything CRITICAL or HIGH, write it to review.md and open one issue with `gh issue create --title "Claude review: <short summary>" --body-file review.md`. Otherwise do nothing.', github.event.before, github.sha) }}
+          claude_args: >-
+            --model claude-opus-5-5
+            --max-turns 40
+            --allowedTools "Read,Grep,Glob,Write,Bash(git diff:*),Bash(git show:*),Bash(git log:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*),Bash(gh issue create:*),mcp__github_inline_comment__create_inline_comment"
