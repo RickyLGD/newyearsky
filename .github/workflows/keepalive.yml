@@ -1,0 +1,20 @@
+# Supabase free projects pause after 7 days without traffic.
+# This reads one (nonexistent) sky once a day, so the database stays awake. It writes nothing.
+name: Keep database awake
+on:
+  schedule:
+    - cron: '17 13 * * *'   # every day, 13:17 UTC
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read one sky
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+            "https://jwbvihmgraiqobyxievn.supabase.co/rest/v1/rpc/nys_get_sky" \
+            -H "apikey: sb_publishable_HleuDPBzRCcb08dh15UxAQ_UYYNOeW-" \
+            -H "Content-Type: application/json" \
+            -d '{"p_id":"keepalive0","p_owner_key":null,"p_friend_key":null}')
+          echo "HTTP $code"
+          test "$code" = "200"
