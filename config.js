@@ -7,8 +7,8 @@ window.NYS_CONFIG = {
   api: '',
   // 测试开关：网址带 ?dev=测试钥匙 时显示“假装到零点”。正式上线前改成 false，
   // 并在数据库执行 update nys.config set value = 'false' where key = 'dev_enabled';
-  allowDev: true,
+  allowDev: false,
   // 本地假后台：true 时完全不连 Supabase，5 个 nys_ 函数由 mock.js 用本机 localStorage 模拟，并出现开发面板。
   // 正式上线前改成 false。
-  mock: true,
+  mock: false,
 };

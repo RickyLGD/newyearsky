@@ -2,432 +2,247 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>跨年夜空</title>
-<meta name="description" content="来我的夜空放一支烟花、留一句元旦祝福。北京时间 2027 年元旦零点，一支一支点燃。">
-<meta name="theme-color" content="#243b78">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="我的跨年夜空">
-<meta property="og:title" content="我的跨年夜空 · 来放一支烟花">
-<meta property="og:description" content="来我的夜空放一支烟花、留一句元旦祝福。北京时间 2027 年元旦零点，一支一支点燃。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的跨年夜空 · My New Year Sky</title>
+<meta name="description" content="朋友把新年祝福藏进烟花，北京时间元旦零点，你亲手一支支点燃。不用下载，不用注册，微信里就能玩。">
+<meta property="og:title" content="我的跨年夜空 · My New Year Sky">
+<meta property="og:description" content="朋友把新年祝福藏进烟花，元旦零点你亲手点燃。">
 <meta property="og:image" content="https://newyearsky.com/share-1200x630.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://newyearsky.com/share-1200x630.png">
-<meta itemprop="name" content="我的跨年夜空 · 来放一支烟花">
-<meta itemprop="image" content="https://newyearsky.com/share-500.png">
+<meta property="og:url" content="https://newyearsky.com/">
+<meta name="theme-color" content="#243b78">
 <link rel="icon" href="icon-180.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="core.css">
-<link rel="stylesheet" href="motion.css">
 <style>
-  /* 一 · 套色木版年画
-     只用五块“色版”：靛蓝、朱红、赭黄、纸白、墨线。色块和墨线故意错开一点（套印不准），
-     边缘手刻般不齐，墨色里透出纸的斑点。倒计时是一本老黄历。 */
-  :root { --page: #2a2622; --ink: #1d1a17; --paper: #f2e6cf; --red: #d8402b; --ochre: #e8a93a; --indigo: #243b78; --navy: #172a5c;
-    /* 中文字体栈：苹果电脑上有隶变/报隶就用；手机上（iOS 没有这两款）退到楷体、宋体，再退到安卓的思源宋体，最后才是系统衬线。
-       不引网络字体：国内微信里加载慢，也会改画风。 */
-    --han: "Libian SC", "Baoli SC", "STKaiti", "Kaiti SC", "KaiTi", "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif SC", serif;
-    --song: "Songti SC", "STSongti-SC-Regular", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "Noto Serif SC", "SimSun", serif;
+  /* Same five "print blocks" as the game: indigo, vermilion, ochre, paper, ink */
+  :root { --page: #1a1815; --ink: #1d1a17; --paper: #f2e6cf; --paper-2: #fbf3e1; --red: #d8402b; --ochre: #e8a93a;
+    --indigo: #243b78; --navy: #172a5c; --muted: #6b6257;
+    --han: "Libian SC", "Baoli SC", "Songti SC", "STSong", serif; --song: "Songti SC", "STSong", "Noto Serif SC", serif;
     --num: "Bodoni 72", Didot, "Songti SC", serif; }
-  .stage { background: var(--paper); font-family: var(--song); color: var(--ink); }
-  .rough { filter: url(#print); }
-  .frame { position: absolute; inset: 12px 12px calc(168px + var(--sb)); overflow: hidden; }
-  .scene { width: 100%; height: 100%; display: block; overflow: visible; }
-  .sprites { position: absolute; inset: 12px 12px calc(168px + var(--sb)); overflow: hidden; z-index: 2; pointer-events: none; }
-  .sprites .tube, .sprites .nian { pointer-events: auto; cursor: pointer; }
-  .tube.spent image.tb { clip-path: inset(27% 0 0 0); }
-  .grain { position: absolute; inset: 0; z-index: 40; pointer-events: none; mix-blend-mode: multiply; opacity: .3;
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--page); color: var(--paper); font-family: var(--song); -webkit-text-size-adjust: 100%; }
+  a { color: inherit; }
+  [lang-en] { display: none; } body.en [lang-en] { display: revert; } body.en [lang-zh] { display: none; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)); }
+
+  /* top bar */
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; }
+  .logo { display: flex; align-items: center; gap: 10px; font: 400 20px var(--han); letter-spacing: .16em; text-decoration: none; }
+  .logo img { width: 34px; height: 34px; object-fit: contain; }
+  .lang { font: 700 13px var(--song); background: none; border: 1.5px solid #4a453c; color: var(--paper); padding: 6px 12px; cursor: pointer; }
+
+  /* hero: night print on the left side, phone with live demo on the right */
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; padding: 36px 0 64px; }
+  .eyebrow { display: inline-block; font: 700 12px var(--song); letter-spacing: .28em; color: var(--ochre); border: 1.5px solid var(--ochre); padding: 5px 10px 4px; }
+  h1 { font: 400 clamp(44px, 7vw, 76px)/1.08 var(--han); letter-spacing: .08em; margin: 18px 0 14px; }
+  h1 span { color: var(--red); }
+  .lead { font: 700 19px/1.75 var(--song); color: #e4d7bd; max-width: 30em; margin: 0 0 8px; }
+  .lead-en { font: 400 15px/1.6 Georgia, serif; color: #a79c86; max-width: 34em; margin: 0 0 26px; }
+  body.en .lead-en { display: none; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .btn { display: inline-block; text-decoration: none; background: var(--red); color: var(--paper); border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ochre);
+    padding: 15px 26px 13px; font: 400 21px/1 var(--han); letter-spacing: .18em; transition: transform .08s, box-shadow .08s; }
+  .btn:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ochre); }
+  .btn:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ochre); }
+  .btn.ghost { background: transparent; border-color: #5a5348; box-shadow: none; font-size: 17px; padding: 13px 18px 11px; }
+  .count { margin-top: 26px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 700 13px var(--song); color: #a79c86; letter-spacing: .08em; }
+  .count b { font: 700 30px var(--num); color: var(--paper); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .count small { font: 700 12px var(--song); margin-right: 6px; }
+
+  .phone { justify-self: center; width: 330px; height: 690px; border-radius: 46px; background: #050505; padding: 10px;
+    box-shadow: 0 0 0 2px #3a372f, 0 30px 80px rgba(0, 0, 0, .65), 0 0 120px rgba(36, 59, 120, .45); position: relative; }
+  .phone iframe { width: 390px; height: 816px; border: 0; border-radius: 38px; transform: scale(.79); transform-origin: 0 0; background: #000; display: block; }
+  .phone-cap { position: absolute; left: 0; right: 0; bottom: -34px; text-align: center; font: 700 12px var(--song); color: #8f8573; letter-spacing: .14em; }
+
+  /* paper sections */
+  .paper { background: var(--paper); color: var(--ink); position: relative; }
+  .paper::before { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: .28;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='2'/%3E%3CfeColorMatrix values='0 0 0 0 .42  0 0 0 0 .34  0 0 0 0 .22  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-  .stage.thump .frame { animation: press .28s ease-out; }
-  @keyframes press { 20% { transform: translate(1.5px, 2px); } 50% { transform: translate(-1px, -1px); } }
+  .sec { padding: 72px 0; position: relative; }
+  .sec h2 { font: 400 34px/1.2 var(--han); letter-spacing: .16em; margin: 0 0 6px; }
+  .sec .h2-en { font: italic 400 16px Georgia, serif; color: var(--muted); margin: 0 0 40px; }
 
-  /* 色版（下层，整体错开）与墨线版（上层） */
-  .fills .f-indigo { fill: var(--indigo); } .fills .f-navy { fill: var(--navy); } .fills .f-red { fill: var(--red); }
-  .fills .f-ochre { fill: var(--ochre); } .fills .f-cream { fill: var(--paper); } .fills .f-var { fill: var(--c); }
-  .fills .carve { fill: none; stroke: var(--paper); stroke-width: 1.5; stroke-linecap: round; }
-  .fills .ink { display: none; }
-  .lines .k { stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
-  .lines .k.thin { stroke-width: 1.5; }
-  .lines .ink { fill: var(--ink); }
-  .scene text { font-family: var(--song); font-weight: 900; }
-  /* 年兽 */
-  .fills .n-f1 { fill: var(--red); } .fills .n-f2 { fill: var(--ochre); } .fills .n-f3, .fills .n-w { fill: var(--paper); }
-  .fills .n-mouth { fill: #7c1f14; } .fills .n-tongue { fill: #ef8f86; }
-  .lines .n-f1 { fill: var(--red); } .lines .n-f2 { fill: var(--ochre); } .lines .n-f3, .lines .n-w { fill: var(--paper); } .lines .n-mouth { fill: #7c1f14; } .lines .n-tongue { fill: #ef8f86; }
-  .lines .n-k { stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
-  .lines .n-l { stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .lines .n-lb { stroke-width: 3.2; }
-  .lines .n-ink { fill: var(--ink); } .lines .n-hl { fill: var(--paper); }
-  .lines .n-arm-k { stroke: var(--ink); stroke-width: 13; } .lines .n-arm { stroke: var(--red); stroke-width: 8; }
-  /* ---------- 夜空里能点的小东西：云、月亮、灯笼、窗户、孔明灯 ---------- */
-  .tap { cursor: pointer; transform-box: fill-box; transform-origin: 50% 50%; }
-  .tap .hit { pointer-events: all; }
-  .lines .hit, .lines .lamp-glow, .lines .lamp-ring { display: none; }
-  /* 点云：像一团棉花被轻轻戳了一下——先鼓起来一点，再软软地回弹两下，位置不动 */
-  .tap.boing { animation: cloudPoke .9s cubic-bezier(.25, .1, .25, 1); }
-  @keyframes cloudPoke { 0% { transform: scale(1); } 16% { transform: scale(1.1, 1.06); } 38% { transform: scale(.96, .98); } 60% { transform: scale(1.03, 1.02); } 80% { transform: scale(.99, 1); } 100% { transform: scale(1); } }
-  .lamp { transform-box: view-box; }
-  /* 灯笼里的灯火：一团米黄，一明一暗（各盏节奏错开）；点一下时外面荡开一圈赭黄的光圈 */
-  .lamp-glow { fill: #fbe7b0; opacity: .25; animation: lampGlow var(--gd) ease-in-out var(--gl) infinite alternate; }
-  @keyframes lampGlow { 60% { opacity: .5; } to { opacity: .95; } }
-  .lamp-ring { fill: none; stroke: #e8a93a; stroke-width: 1.6; opacity: 0; }
-  .lamp.swing { animation: lampSwing 1.3s cubic-bezier(.35, .05, .4, 1); }
-  .lamp.swing-s { animation: lampSwingS 1.1s cubic-bezier(.35, .05, .4, 1); }
-  .lamp.swing .lamp-glow, .lamp.swing-s .lamp-glow { animation: lampFlash .9s ease-out; }
-  .lamp.swing .lamp-ring { animation: lampRing .7s ease-out; }
-  @keyframes lampRing { 0% { opacity: 1; r: 9px; stroke-width: 2.4px; } 100% { opacity: 0; r: 20px; stroke-width: .6px; } }
-  @keyframes lampSwing { 12% { rotate: 24deg; } 34% { rotate: -16deg; } 54% { rotate: 9deg; } 74% { rotate: -4deg; } 90% { rotate: 1.5deg; } }
-  @keyframes lampSwingS { 18% { rotate: -9deg; } 45% { rotate: 6deg; } 72% { rotate: -2deg; } }
-  @keyframes lampFlash { 0%, 40% { opacity: 1; } 100% { opacity: .3; } }
-  .fills .win { transition: fill .18s; }
-  .win.off { fill: #1c2a50 !important; }
-  @media (prefers-reduced-motion: reduce) { .tap.boing, .lamp-glow { animation: none; } }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; counter-reset: s; }
+  .step { border: 2.5px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); background: var(--paper-2); padding: 22px 20px 20px; position: relative; }
+  .step::before { counter-increment: s; content: counter(s); position: absolute; top: -18px; left: 16px; width: 36px; height: 36px; display: grid; place-items: center;
+    background: var(--red); color: var(--paper); border: 2.5px solid var(--ink); font: 700 20px var(--num); }
+  .step .art { height: 92px; display: flex; align-items: flex-end; gap: 6px; margin: 6px 0 14px; }
+  .step .art img { height: 82px; }
+  .step h3 { font: 400 22px var(--han); letter-spacing: .1em; margin: 0 0 8px; }
+  .step p { font: 700 15px/1.7 var(--song); margin: 0; }
+  .step .en { font: 400 13.5px/1.55 Georgia, serif; color: var(--muted); margin-top: 8px; }
+  body.en .step .en { display: none; }
+  .bubble { align-self: center; background: var(--paper); border: 2px solid var(--ink); border-radius: 14px; padding: 6px 10px; font: 700 13px/1.4 var(--song); max-width: 150px; }
+  .lock { font: 400 40px var(--han); color: var(--red); align-self: center; margin-left: 6px; }
 
-  /* 烟花筒 */
-  .tube .spark { transform-box: fill-box; transform-origin: 50% 50%; animation: twirl 1.6s steps(4) infinite; }
-  @keyframes twirl { to { transform: rotate(360deg); } }
-  .tube.spent .spark, .tube.spent .fuseline { display: none; }
-  .tube.spent { opacity: .8; }
-  /* 发射台：筒后一块纸白平涂的圆光（像年画里神像背后的光轮，边缘手刻不齐）+ 一圈慢慢转的赭黄虚线圈；不用发光渐变。
-     用纸白不用赭黄：五款筒身上都有赭黄色带，赭黄圆光会把筒吃掉；半透明赭黄叠在靛蓝上又发灰 */
-  .pad-disc { fill: var(--paper); filter: url(#edge); }
-  .pad-ring { fill: none; stroke: var(--ochre); stroke-width: 2; stroke-dasharray: 3 7; transform-box: fill-box; transform-origin: 50% 50%; animation: twirl 24s linear infinite; }
-  .tube.spent .pad-disc, .tube.spent .pad-ring, .tube.fired .pad-spark { display: none; }
-  /* 引信：每支筒顶一根墨线。发射台上这根线是矢量画的，按住时火头沿着线从顶端往下烧，烧过的部分消失 */
-  .fuse-line { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
-  .tube.fired .fuse-line { display: none; }
-  /* 火头：一颗米白芯 + 赭黄底，外面两组火星轮流闪（噼啪），再往外甩几粒小火星、落下来。全是平涂色块，不用发光渐变 */
-  .spark-at { pointer-events: none; }
-  .pad-spark { opacity: 0; }
-  .stage.arming .pad-spark { opacity: 1; scale: calc(.8 + var(--fp, 0) * .25); }
-  .tube.fired .pad-spark { display: none; }
-  .pad-spark .sp-a, .pad-spark .sp-b { stroke-linecap: round; stroke-width: .95; }
-  .stage.arming .pad-spark .sp-a { animation: spA .16s steps(1) infinite; }
-  .stage.arming .pad-spark .sp-b { animation: spA .16s steps(1) infinite reverse; }
-  @keyframes spA { 0% { opacity: 1; } 50% { opacity: 0; } }
-  .pad-spark .sp-p { opacity: 0; }
-  .stage.arming .pad-spark .sp-p { animation: spFly .5s cubic-bezier(.2,.6,.4,1) infinite; animation-delay: var(--d); }
-  @keyframes spFly { 0% { opacity: 1; translate: 0 0; } 60% { opacity: 1; } 100% { opacity: 0; translate: var(--dx) var(--dy); } }
-  @media (prefers-reduced-motion: reduce) { .stage.arming .pad-spark .sp-p { animation: none; } }
-  .stage.arming-late .tube .tube-in { animation: nShiver .1s linear infinite; }
+  .why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+  .why div { border-top: 3px solid var(--ink); padding-top: 14px; }
+  .why b { display: block; font: 400 21px var(--han); letter-spacing: .08em; margin-bottom: 8px; }
+  .why p { font: 700 14.5px/1.75 var(--song); margin: 0; }
 
-  .hdr { display: none; }
-  /* 零点后题签和黄历缩小靠边，把夜空让给烟花 */
-  .cart { transform-origin: 0 0; } .cal { transform-origin: 100% 0; } /* 缩小的动画只在零点仪式里有（app.css .stage.cheering） */
-  .is-after .cart { scale: .8; } .is-after .cal { scale: .72; }
-  /* 烟花仓库：底部一块纸面板，所有筒收在里面，横向滑动 */
-  .stage { --veil: rgba(12, 16, 44, .34); }
-  .depot { left: 12px; right: 12px; bottom: calc(12px + var(--sb)); height: 156px; box-sizing: border-box; background: var(--paper); border-top: 3px solid var(--ink); padding: 6px 12px 0; }
-  .depot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-  .depot-head b { font: 400 15px/1.2 var(--han); letter-spacing: .14em; }
-  .depot-head span { font: 700 12px/1.2 var(--song); letter-spacing: .06em; color: #6b6257; }
-  .depot-head span em { font: 700 16px/1 var(--num); font-style: normal; color: var(--red); margin: 0 2px; }
-  .depot-row { gap: 6px; margin: 0 -12px; padding: 1px 12px 0; height: 66px; }
-  .dp { width: 40px; }
-  .dp-name { margin-top: 1px; max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11px/1.25 var(--song); color: var(--ink); }
-  .dp.done .dp-art { opacity: .45; }
-  .dp.done::after { content: '已放'; position: absolute; left: 50%; top: 16px; translate: -50% 0; rotate: -12deg; padding: 1px 4px 0; border: 1.5px solid var(--red); color: var(--red); background: var(--paper); font: 400 11px/1.3 var(--han); white-space: nowrap; }
-  .slip { display: none; }
-  .card-wrap { align-items: center; padding-bottom: var(--sb); } /* 元旦祝福放在屏幕正中 */
-  .nametag { background: var(--paper); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 999px; padding: 6px 14px 4px; font: 400 17px/1.2 var(--han); letter-spacing: .1em; }
-  /* 仓库“全部”页 */
-  .depot-all { position: relative; margin-left: 8px; padding: 3px 10px 2px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--ochre); color: var(--ink); font: 700 12px/1.3 var(--song); vertical-align: 1px; }
-  .depot-all::before { content: ''; position: absolute; inset: -12px -8px; } /* 小按钮，手指够得着的范围放大 */
-  .depot-sheet { background: var(--paper); border-top: 3px solid var(--ink); padding: 14px 14px calc(18px + var(--sb)); }
-  .ds-head b { font: 400 20px/1.2 var(--han); letter-spacing: .14em; }
-  .ds-grid { margin-top: 12px; gap: 12px 4px; padding-bottom: 6px; }
-  .ds-grid .dp { width: 54px; } .ds-grid .dp img { width: 34px; height: 71px; } .ds-grid .dp-name { max-width: 56px; font-size: 11px; }
-  .ds-grid .dp.done::after { top: 26px; }
-  /* 年兽的话：零点前在它头顶冒一个气泡，隔几秒换一句 */
-  .say { position: absolute; right: 18px; bottom: calc(178px + var(--sb) + 142px * var(--k)); z-index: 4; max-width: 176px; padding: 8px 12px 6px; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 16px; font: 700 13.5px/1.45 var(--song); color: var(--ink); pointer-events: none; transform-origin: 80% 100%; }
-  .say::after { content: ''; position: absolute; right: 44px; bottom: -9px; width: 14px; height: 14px; background: var(--paper); border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); transform: rotate(45deg) skew(8deg, 8deg); }
-  .say.pop { animation: sayPop .45s cubic-bezier(.3, 1.5, .5, 1) both; }
-  /* 纸是不透明的：气泡换句时只“啪”地弹一下，全程不透明（从透明淡入时底下的靛蓝会透上来，看着发灰） */
-  @keyframes sayPop { from { transform: scale(.82) translateY(6px); } }
-  .say[hidden] { display: none; }
-  .nian.talk { transform-box: fill-box; transform-origin: 50% 100%; animation: nTalk .8s ease; }
-  @keyframes nTalk { 25% { rotate: -7deg; } 55% { rotate: 5deg; } 80% { rotate: -2deg; } }
-  /* 面板里选筒的款式 */
-  .ink-sw.pic { width: auto; height: auto; background: none; border: 2px solid transparent; border-radius: 10px; padding: 4px 5px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 700 11px/1.3 var(--song); color: var(--ink); }
-  .ink-sw.pic.on { background: var(--ochre); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: translate(-1px, -1px); }
-  .sheet .inks { gap: 4px; }
-  /* 主人按住底部按钮点燃引信：按钮从左往右烧成赭黄 */
-  .btn.burning { background: linear-gradient(90deg, var(--ochre) calc(var(--p, 0) * 100%), var(--red) 0); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-  .depot-row:empty::before { content: attr(data-empty); align-self: center; margin: 0 auto; font: 700 12px var(--song); color: #8a8073; letter-spacing: .08em; }
-  /* 题签：竖排红底 */
-  .cart { position: absolute; left: 26px; top: calc(28px + var(--st)); z-index: 5; writing-mode: vertical-rl; background: var(--red); color: var(--paper);
-    border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 12px 5px 10px; font: 400 23px/1.25 var(--han); letter-spacing: .14em; }
-  .cart::before, .cart::after { content: ''; position: absolute; left: 4px; right: 4px; height: 0; border-top: 1.5px solid var(--paper); }
-  .cart::before { top: 4px; } .cart::after { bottom: 4px; }
-  /* 老黄历 */
-  .cal { position: absolute; right: 26px; top: calc(34px + var(--st)); z-index: 5; width: 122px; text-align: center; background: var(--paper); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); transform: rotate(2.2deg); }
-  .cal::before { content: ''; position: absolute; left: 50%; top: -11px; width: 10px; height: 16px; margin-left: -5px; background: var(--ink); border-radius: 5px; }
-  .cal-head { background: var(--red); color: var(--paper); font: 900 13px/1 var(--song); letter-spacing: .32em; text-indent: .32em; padding: 8px 0 6px; border-bottom: 2.5px solid var(--ink); }
-  .cal-num { font: 700 70px/.92 var(--num); color: var(--red); padding-top: 9px; letter-spacing: -.03em; }
-  .cal-unit { font: 900 14px/1.2 var(--song); letter-spacing: .1em; }
-  .cal-time { margin: 7px 9px 0; padding: 5px 0 4px; border-top: 1.5px solid var(--ink); font: 700 15px/1 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cal-time small { font: 700 9px var(--song); margin: 0 2px 0 1px; }
-  .cal-foot { font: 700 9px/1 var(--song); padding: 2px 0 7px; letter-spacing: .12em; }
-  /* 签条 */
-  .slip { position: absolute; left: 78px; top: 186px; z-index: 5; background: var(--paper); border: 2px solid var(--ink); padding: 4px 9px 3px; font: 900 12.5px/1.3 var(--song); letter-spacing: .06em; transform: rotate(-4deg); box-shadow: 3px 3px 0 var(--ink); }
-  .slip b { color: var(--red); font: 700 19px/1 var(--num); margin: 0 2px; }
-  .btn { position: absolute; left: 28px; right: 28px; bottom: calc(18px + var(--sb)); z-index: 6; height: 44px; touch-action: none; -webkit-user-select: none; user-select: none; background: var(--red); color: var(--paper); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
-    font: 400 18px/1 var(--han); letter-spacing: .22em; text-indent: .22em; transition: transform .07s, box-shadow .07s; }
-  .btn:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--ink); }
+  .ink { background: var(--navy); color: var(--paper); }
+  .ink .h2-en { color: #a7b0cf; }
+  .demo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .card { display: block; text-decoration: none; border: 2px solid #3d4c86; padding: 22px; background: rgba(255, 255, 255, .03); transition: border-color .15s, transform .15s; }
+  .card:hover { border-color: var(--ochre); transform: translateY(-2px); }
+  .card b { font: 400 22px var(--han); letter-spacing: .1em; display: block; margin-bottom: 8px; }
+  .card p { margin: 0; font: 700 14.5px/1.7 var(--song); color: #d5d9ea; }
+  .card span { display: inline-block; margin-top: 12px; font: 700 13px var(--song); color: var(--ochre); letter-spacing: .1em; }
 
-  @media (max-height: 680px) {
-    .cart { font-size: 20px; left: 20px; top: calc(20px + var(--st)); } .cal { right: 20px; top: calc(26px + var(--st)); scale: .84; }
-    .is-after .cart { scale: .72; } .is-after .cal { scale: .62; }
-    .say { font-size: 13px; max-width: 164px; }
-    .c-msg { margin: 18px 20px 10px; font-size: 21px; }
+  .final { text-align: center; padding: 84px 0 64px; }
+  .final h2 { font: 400 clamp(32px, 5vw, 46px)/1.25 var(--han); letter-spacing: .14em; margin: 0 0 14px; }
+  .final p { color: #b8ad97; font: 700 15px/1.7 var(--song); margin: 0 0 28px; }
+  footer { border-top: 1px solid #2f2b25; padding: 22px 0 40px; font: 700 12.5px/1.8 var(--song); color: #8a8070; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: 1fr; gap: 56px; padding-top: 18px; }
+    .steps, .why, .demo-row { grid-template-columns: 1fr; }
+    .steps { gap: 34px; }
   }
-  @media (max-height: 600px) { .cal { scale: .74; } .is-after .cal { scale: .56; } .sheet { gap: 10px; padding-top: 14px; } .sheet h2 { font-size: 21px; } }
-  /* 面板、祝福签 */
-  .sheet { padding-bottom: calc(20px + var(--sb)); max-height: 100%; overflow-y: auto; background: var(--paper); border-top: 3px solid var(--ink); font-family: var(--song); font-weight: 700; }
-  .sheet h2 { font: 400 24px var(--han); letter-spacing: .2em; }
-  .sheet .row label { font-size: 14px; }
-  .ink-sw { background: var(--c); border: 2.5px solid var(--ink); } .ink-sw.on { box-shadow: 3px 3px 0 var(--ink); transform: translate(-2px, -2px) rotate(-4deg); }
-  .shape-sw { background: var(--paper); border: 2.5px solid var(--ink); font: 400 20px var(--han); } .shape-sw.on { background: var(--ochre); box-shadow: 3px 3px 0 var(--ink); transform: translate(-2px, -2px); }
-  .sheet textarea, .sheet input { background: #fbf3e1; border: 2px solid var(--ink); padding: 10px 12px; font: 700 16px/1.5 var(--song); color: var(--ink); }
-  .fuse { height: 54px; background: var(--red); color: var(--paper); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); font: 400 21px var(--han); letter-spacing: .2em; }
-  .fuse i { background: var(--ochre); mix-blend-mode: multiply; }
-  .card { width: min(268px, calc(100vw - 52px)); background: var(--paper); border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding-bottom: 18px; transform: rotate(-2deg); animation: stamp .32s cubic-bezier(.2, 1.4, .4, 1) both; filter: url(#print); }
-  @keyframes stamp { 0% { transform: rotate(4deg) scale(1.35); } 70% { transform: rotate(-2.6deg) scale(.98); } } /* 纸卡“啪”地盖下，全程不透明 */
-  .card-body { width: 100%; }
-  .c-top { color: var(--ink); font: 400 17px var(--han); letter-spacing: .5em; text-indent: .5em; padding: 9px 0 7px; border-bottom: 2.5px solid var(--ink); text-align: center; }
-  .c-msg { margin: 24px 22px 14px; font: 900 23px/1.6 var(--song); text-align: center; }
-  .c-from { margin: 0 22px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; font: 700 15px var(--song); }
-  .c-from b { width: 30px; height: 30px; display: grid; place-items: center; background: var(--red); color: var(--paper); font: 400 19px var(--han); transform: rotate(5deg); }
-  .card-close { background: var(--ink); color: var(--paper); border: 0; padding: 9px 26px; font: 400 16px var(--han); letter-spacing: .3em; text-indent: .3em; }
-  .toast { background: var(--ink); color: var(--paper); padding: 8px 14px; font: 700 13px var(--song); }
+  @media (max-width: 420px) {
+    .phone { width: 292px; height: 610px; border-radius: 40px; }
+    .phone iframe { transform: scale(.697); border-radius: 44px; }
+    .btn { font-size: 19px; padding: 14px 20px 12px; }
+  }
 </style>
-<link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="en.css">
 </head>
 <body>
-<div style="display:none" aria-hidden="true"><img src="share-500.png" width="500" height="500" alt=""></div>
-<svg width="0" height="0" style="position:absolute"><defs>
-  <filter id="print" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
-    <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="4" result="w"/>
-    <feDisplacementMap in="SourceGraphic" in2="w" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
-    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="g"/>
-    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 14 -10.2" result="holes"/>
-    <feComposite in="d" in2="holes" operator="out"/>
-  </filter>
-  <filter id="edge" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
-</defs></svg>
 
-<div id="stage" class="stage">
-  <div class="frame rough" id="frame"></div>
-  <div class="sprites" id="sprites"></div>
-  <canvas id="fx"></canvas>
-  <div class="hdr" id="hdr"></div>
-  <div class="say" id="say" hidden></div>
-  <div class="cart rough" id="cart"></div>
-  <div class="cal rough">
-    <div class="cal-head" id="calHead"></div><div class="cal-num" id="calNum"></div><div class="cal-unit" id="calUnit"></div>
-    <div class="cal-time" id="calTime"></div><div class="cal-foot" id="calFoot"></div>
+<header class="wrap bar">
+  <a class="logo" href="./"><img src="icon-180.png" alt=""><span lang-zh>我的跨年夜空</span><span lang-en>My New Year Sky</span></a>
+  <button class="lang" id="lang" type="button">English</button>
+</header>
+
+<section class="wrap hero">
+  <div>
+    <span class="eyebrow"><span lang-zh>2027 · 元旦零点 · 北京时间</span><span lang-en>NEW YEAR 2027 · BEIJING MIDNIGHT</span></span>
+    <h1 lang-zh>朋友把祝福<br>藏进<span>烟花</span></h1>
+    <h1 lang-en>Wishes hidden<br>in <span>fireworks</span></h1>
+    <p class="lead" lang-zh>建一片你自己的夜空，发给朋友。每人放一支烟花、藏一句话——零点前谁也看不到。元旦一到，你亲手一支支点燃。</p>
+    <p class="lead" lang-en>Make your own night sky and send it to friends. Each one leaves a firework with a wish inside, sealed until midnight. When the New Year arrives, you light them one by one.</p>
+    <p class="lead-en">Friends hide New Year wishes inside fireworks. At midnight, you light them one by one.</p>
+    <div class="cta">
+      <a class="btn" href="sky.html" id="startBtn"><span lang-zh>建我的夜空</span><span lang-en>Make my sky</span></a>
+      <a class="btn ghost" href="#how"><span lang-zh>怎么玩</span><span lang-en>How it works</span></a>
+    </div>
+    <div class="count" id="count" aria-live="polite"></div>
   </div>
-  <div class="slip rough" id="slip"></div>
-  <button class="btn rough" id="mainBtn"></button>
-  <div class="grain"></div>
-</div>
+  <div class="phone">
+    <iframe id="live" src="https://rickylgd.github.io/new-year-sky/final/woodblock.html" title="New Year Sky live demo" loading="lazy"></iframe>
+    <div class="phone-cap"><span lang-zh>自动演示 · 点一下就能自己玩</span><span lang-en>Live demo · tap to play</span></div>
+  </div>
+</section>
 
-<script src="core.js"></script>
-<script src="motion.js"></script>
-<script src="config.js"></script>
-<script src="mock.js"></script>
-<script src="i18n.js"></script>
+<section class="paper" id="how">
+  <div class="wrap sec">
+    <h2 lang-zh>三步，一起跨年</h2><h2 lang-en>Three steps to midnight</h2>
+    <p class="h2-en" lang-zh>How it works</p><p class="h2-en" lang-en>No app, no sign-up. It all happens in WeChat.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="art"><img src="nian.png" alt=""><span class="bubble" lang-zh>叫朋友来放烟花吧</span><span class="bubble" lang-en>Invite your friends!</span></div>
+        <h3 lang-zh>建夜空，发邀请</h3><h3 lang-en>Make a sky, invite</h3>
+        <p lang-zh>起个名字，就有了一片自己的夜空。把链接发到微信群或私聊。不用注册，这部手机就是主人。</p>
+        <p lang-en>Pick a name and your sky is ready. Share the link in a WeChat group or chat. No sign-up: this phone is the owner.</p>
+        <p class="en">Create a sky and send the invite in WeChat.</p>
+      </div>
+      <div class="step">
+        <div class="art"><img src="tubes/jing.png" alt=""><img src="tubes/lian.png" alt=""><img src="tubes/yun.png" alt=""></div>
+        <h3 lang-zh>朋友放一支烟花</h3><h3 lang-en>Friends leave a firework</h3>
+        <p lang-zh>朋友点开链接，选一个烟花筒、一种炸开的形状，写一句祝福，放进你的夜空。每人一支。</p>
+        <p lang-en>Friends open your link, pick a tube and a burst shape, write a wish and place it in your sky. One each.</p>
+        <p class="en">Friends pick a firework, write a wish and place it in your sky.</p>
+      </div>
+      <div class="step">
+        <div class="art"><img src="tubes/zhu.png" alt=""><img src="tubes/mei.png" alt=""><span class="lock">封</span></div>
+        <h3 lang-zh>零点，亲手点燃</h3><h3 lang-en>Light them at midnight</h3>
+        <p lang-zh>零点前你只看得到“已有几位朋友放了烟花”。北京时间元旦一到，烟花筒上发射台，按住点引信，升空炸开，祝福才出现。</p>
+        <p lang-en>Until midnight you only see how many friends have joined. At midnight, put a tube on the launch pad, hold to light the fuse, and its wish appears in the burst.</p>
+        <p class="en">Sealed until midnight, then hold to light and read each wish.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="paper">
+  <div class="wrap sec" style="padding-top: 0">
+    <div class="why">
+      <div><b lang-zh>不用下载，不用注册</b><b lang-en>No app, no account</b>
+        <p lang-zh>一个网页就够了。在微信里点开链接就能放烟花。</p><p lang-en>It's just a web page. Tap a link in WeChat and you're in.</p></div>
+      <div><b lang-zh>零点前连你也看不到</b><b lang-en>Locked until midnight</b>
+        <p lang-zh>锁在服务器上：北京时间零点前，谁来问都不会返回任何一句祝福，主人也一样。</p><p lang-en>The lock lives on the server: before midnight Beijing time it returns no wishes to anyone, not even the owner.</p></div>
+      <div><b lang-zh>朋友只看得到自己那支</b><b lang-en>Every wish is private</b>
+        <p lang-zh>朋友之间互相看不到写了什么。祝福只给主人，元旦那一刻才揭晓。</p><p lang-en>Friends never see each other's wishes. Each one is for the owner, revealed at the New Year.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="ink">
+  <div class="wrap sec">
+    <h2 lang-zh>先看一眼</h2><h2 lang-en>Try it first</h2>
+    <p class="h2-en" lang-zh>Not ready to make a sky? Try these.</p><p class="h2-en" lang-en>Two ways to see the whole thing before New Year's Eve.</p>
+    <div class="demo-row">
+      <a class="card" href="sky.html"><b lang-zh>直接开一片</b><b lang-en>Make one now</b>
+        <p lang-zh>起个名字就开好了，拿到链接发给朋友。元旦前随时回来看看来了几位。</p>
+        <p lang-en>Pick a name and you get a link to share. Come back any time before New Year to see how many friends have joined.</p>
+        <span lang-zh>开我的夜空 →</span><span lang-en>Make my sky →</span></a>
+      <a class="card" href="https://rickylgd.github.io/new-year-sky/final/"><b lang-zh>完整演示</b><b lang-en>Full demo</b>
+        <p lang-zh>自动循环一遍：朋友放烟花、零点翻黄历、点燃、炸开、看祝福。还能切换主人和朋友视角。</p>
+        <p lang-en>Watch the whole story loop: friends add fireworks, the calendar turns, you light them and read the wishes.</p>
+        <span lang-zh>看演示 →</span><span lang-en>Watch the demo →</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="wrap final">
+  <h2 lang-zh>今年跨年，<br>让朋友的话在你的夜空里炸开</h2>
+  <h2 lang-en>This New Year,<br>let your friends' words light up your sky</h2>
+  <p lang-zh>所有夜空都在北京时间 2027 年元旦零点同时开放（纽约是 12 月 31 日上午 11 点）。</p>
+  <p lang-en>Every sky opens at the same moment: midnight Beijing time on January 1, 2027 (11 AM Dec 31 in New York).</p>
+  <a class="btn" href="sky.html"><span lang-zh>建我的夜空</span><span lang-en>Make my sky</span></a>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span lang-zh>Ricky Zhao · NYU CSCI-UA 1 期末项目 · 木版年画风格</span><span lang-en>Ricky Zhao · NYU CSCI-UA 1 final project · Woodblock-print style</span>
+    <span><a href="https://rickylgd.github.io/new-year-sky/final/">演示 Demo</a> · <a href="https://rickylgd.github.io/new-year-sky/en/">English demo</a></span>
+  </div>
+</footer>
+
 <script>
-const INK = '#1d1a17', PAPER = '#f2e6cf', OCHRE = '#e8a93a';
-const dbl = (s) => `<g class="fills" fill="none" stroke="none" transform="translate(1.3 1.1)">${s}</g><g class="lines" fill="none">${s}</g>`;
-const rnd = (() => { let s = 11; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
-
-// ---------- 版画场景 ----------
-let S = `<rect class="f-indigo" x="-60" y="-700" width="486" height="1470"/>`;
-{ let q = 77; const r2 = () => ((q = (q * 9301 + 49297) % 233280) / 233280);
-  for (let i = 0; i < 70; i++) { const x = r2() * 366, y = -460 + r2() * 452, l = 3 + r2() * 10; S += `<path class="carve" d="M${x.toFixed(1)} ${y.toFixed(1)} l${l.toFixed(1)} ${(-l * 0.18).toFixed(1)}" opacity="${(0.18 + r2() * 0.4).toFixed(2)}"/>`; }
-  for (let i = 0; i < 12; i++) { const x = 20 + r2() * 326, y = -440 + r2() * 430, r = 2.5 + r2() * 2.5, k = r * 0.3; S += `<path class="f-cream" d="M${x} ${y - r} L${x + k} ${y - k} L${x + r} ${y} L${x + k} ${y + k} L${x} ${y + r} L${x - k} ${y + k} L${x - r} ${y} L${x - k} ${y - k} Z"/>`; } }
-for (let i = 0; i < 110; i++) { const x = rnd() * 366, y = rnd() * 610, l = 3 + rnd() * 10; S += `<path class="carve" d="M${x.toFixed(1)} ${y.toFixed(1)} l${l.toFixed(1)} ${(-l * 0.18).toFixed(1)}" opacity="${(0.18 + rnd() * 0.4).toFixed(2)}"/>`; }
-for (let i = 0; i < 18; i++) { const x = 20 + rnd() * 326, y = 20 + rnd() * 500, r = 2.5 + rnd() * 2.5, q = r * 0.3; S += `<path class="f-cream" d="M${x} ${y - r} L${x + q} ${y - q} L${x + r} ${y} L${x + q} ${y + q} L${x} ${y + r} L${x - q} ${y + q} L${x - r} ${y} L${x - q} ${y - q} Z"/>`; }
-// 月亮和祥云（排布不动；云可以点）
-S += `<g class="deco" transform="translate(0 50)"><circle class="f-cream k" cx="130" cy="122" r="32"/><path class="k thin" d="M110 134 q20 11 42 -3 M116 143 q14 7 28 -2 M112 112 q8 -8 18 -6"/>`;
-const cloud = (x, y, s, id) => `<g class="tap" data-tap="cloud" data-id="${id}"><g transform="translate(${x} ${y}) scale(${s})"><path class="f-cream k" d="M0 0 c-13 0 -15 -17 -2 -19 c0 -15 21 -19 27 -6 c9 -11 28 -4 25 9 c13 0 15 16 0 16 Z"/><path class="k thin" d="M12 -8 c5 -7 14 -1 9 5 M30 -6 c5 -5 11 0 7 4"/><rect x="-18" y="-34" width="88" height="54" fill="transparent" class="hit"/></g></g>`;
-S += cloud(176, 172, 0.7, 'c1') + cloud(292, 262, 0.95, 'c2') + cloud(8, 396, 1.15, 'c3') + '</g>';
-// 远处的屋脊
-S += `<path class="f-navy" d="M-8 600 V540 H26 L44 518 H98 L116 540 H150 V506 L172 484 L194 506 V540 H228 L248 516 H312 L330 540 H374 V600 Z"/>`;
-// 窗户：点一下关灯 / 开灯
-[[58, 528], [72, 528], [166, 512], [262, 526], [278, 526], [294, 526]].forEach(([x, y], i) => (S += `<g class="tap" data-tap="win" data-id="w${i}"><rect class="f-ochre win" x="${x}" y="${y}" width="7" height="8"/><rect x="${x - 6}" y="${y - 6}" width="19" height="20" fill="transparent" class="hit"/></g>`));
-// 灯笼串
-S += `<path class="k thin" d="M-8 548 Q92 596 183 566 Q282 534 374 572"/>`;
-// 每盏灯笼挂在绳上的那一点转（view-box 坐标），平时灯光一明一暗；点一下晃起来，左右两盏跟着轻轻晃
-[[34, 566], [92, 580], [150, 576], [216, 558], [276, 552], [336, 560]].forEach(([x, y], i) => (S += `<g class="tap lamp" data-tap="lamp" data-id="l${i}" data-n="${i}" style="transform-origin:${x}px ${y - 1}px"><circle class="lamp-ring" cx="${x}" cy="${y + 9}" r="10"/><ellipse class="${i % 2 ? 'f-ochre' : 'f-red'} k" cx="${x}" cy="${y + 9}" rx="7.5" ry="8.5"/><ellipse class="lamp-glow" cx="${x}" cy="${y + 10}" rx="3" ry="4.6" style="--gd:${(1.3 + (i * 0.53) % 1.1).toFixed(2)}s;--gl:${(-i * 0.37).toFixed(2)}s"/><path class="k thin" d="M${x - 4} ${y + 1} h8 M${x - 4} ${y + 17} h8 M${x} ${y + 18} v6"/><rect x="${x - 14}" y="${y - 6}" width="28" height="36" fill="transparent" class="hit"/></g>`));
-// 屋顶：瓦是刻出来的白线
-S += `<path class="f-navy k" d="M-8 632 H374 V764 H-8 Z"/>`;
-for (let r = 0; r < 7; r++) for (let x = -10 + (r % 2) * 11; x < 370; x += 22) S += `<path class="carve" d="M${x} ${650 + r * 16} q11 12 22 0"/>`;
-S += `<path class="f-red k" d="M-8 632 H374 V644 H-8 Z"/><path class="f-ochre k" d="M-8 618 H374 V632 H-8 Z"/>`;
-for (let x = 8; x < 366; x += 24) S += `<circle class="ink" cx="${x}" cy="638" r="1.8"/>`;
-// 发射台：屋脊上一张小红案
-S += `<path class="f-red k" d="M155 618 v-6 h56 v6 Z"/><path class="f-ochre k thin" d="M163 612 v-4 h40 v4 Z"/>`;
-
-document.getElementById('frame').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice">${dbl(S)}</svg>`;
-document.getElementById('sprites').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice"><g id="tubes"></g><g transform="translate(303 625)"><g class="nian" data-pose="idle"><g class="n-bob"><image href="nian.png" x="-56" y="-118" width="112" height="117.5"/><g class="p-ears"><path d="M-46 -112 l-7 -11 M-58 -98 l-12 -5 M46 -112 l7 -11 M58 -98 l12 -5" fill="none" stroke="#e8a93a" stroke-width="4" stroke-linecap="round"/></g></g></g></g></svg>`;
-
-SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪烁的星：见 motion.js
-
-// ---------- 夜空里的小互动：点云、灯笼、窗户（月亮不动） ----------
-// 每样东西在“套印”的两层（色块层 + 墨线层）里各有一份，用 data-id 找到两份一起动
-(() => {
-  const frame = document.getElementById('frame'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const both = (id) => frame.querySelectorAll(`[data-id="${id}"]`);
-  const replay = (els, cls) => els.forEach((e) => { e.classList.remove(cls); void e.getBoundingClientRect(); e.classList.add(cls); });
-  const fx = (kind, ms) => { if (window.Sky && Sky.pip) { Sky.pip(kind); Sky.buzz(ms || 8); } };
-  let winTimer;
-  frame.addEventListener('click', (e) => {
-    const t = e.target.closest && e.target.closest('[data-tap]'); if (!t) return;
-    if (!document.getElementById('cardWrap').hidden) return; // 祝福卡开着时不抢戏
-    const kind = t.dataset.tap, id = t.dataset.id, svg = t.ownerSVGElement, fills = svg.querySelector('.fills');
-    if (kind === 'cloud') { replay(both(id), 'boing'); fx('cloud', 10); }
-    else if (kind === 'lamp') {
-      const n = +t.dataset.n; replay(both(id), 'swing'); fx('lamp', 8);
-      // 绳子连着：左右邻居晚一点、轻一点地跟着晃
-      [n - 1, n + 1].forEach((m, k) => { if (m < 0 || m > 5) return; setTimeout(() => replay(both('l' + m), 'swing-s'), 120 + k * 30); });
-    }
-    else if (kind === 'win') {
-      both(id).forEach((g) => g.querySelector('.win').classList.toggle('off')); fx('win', 6);
-      // 小彩蛋：所有窗户都关了灯，过一会儿一扇一扇重新亮起来
-      clearTimeout(winTimer);
-      if (fills.querySelectorAll('.win.off').length === 6) winTimer = setTimeout(() => {
-        for (let i = 0; i < 6; i++) setTimeout(() => { both('w' + i).forEach((g) => g.querySelector('.win').classList.remove('off')); fx('lamp', 4); }, i * 180);
-      }, 1400);
-    }
-  });
-})();
-
-function fitScene() {
-  const fr = document.getElementById('frame').getBoundingClientRect(); if (!fr.width) return;
-  const mode = fr.height / fr.width > 652 / 366 ? 'xMidYMax meet' : 'xMidYMax slice';
-  document.querySelectorAll('.scene').forEach((v) => v.setAttribute('preserveAspectRatio', mode));
-  document.getElementById('stage').style.setProperty('--k', (fr.width / 366).toFixed(3));
-}
-fitScene(); addEventListener('resize', fitScene);
-// 键盘弹起：算出键盘挡住了多高（--kb），面板整体往上让这么多，输入框和按钮不被盖住
-function fitKeyboard() {
-  const vv = window.visualViewport; if (!vv) return;
-  const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-  document.getElementById('stage').style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px');
-}
-if (window.visualViewport) { visualViewport.addEventListener('resize', () => { fitScene(); fitKeyboard(); }); visualViewport.addEventListener('scroll', fitKeyboard); }
-// 输入框获得焦点后，只滚面板自己，把输入框滚到贴底按钮上方（scrollIntoView 会把整个舞台也滚走，面板上升时页面就“跳”一下）
-function keepInView(el) {
-  const sh = el && el.closest && el.closest('.sheet'); if (!sh) return;
-  const r = el.getBoundingClientRect(), b = sh.getBoundingClientRect(), last = sh.lastElementChild;
-  const foot = last && last.classList.contains('fuse') ? b.bottom - last.getBoundingClientRect().top + 10 : 8; // 贴底按钮占掉的高度
-  if (r.bottom > b.bottom - foot) sh.scrollTop += r.bottom - (b.bottom - foot);
-  else if (r.top < b.top + 8) sh.scrollTop -= b.top + 8 - r.top;
-}
-const typing = () => { const a = document.activeElement; return a && /TEXTAREA|INPUT/.test(a.tagName) && !a.readOnly ? a : null; };
-document.addEventListener('focusin', (e) => {
-  if (!/TEXTAREA|INPUT/.test(e.target.tagName) || e.target.readOnly) return;
-  setTimeout(() => { fitKeyboard(); setTimeout(() => keepInView(e.target), 220); }, 320);
-});
-// 键盘升到一半、或者换了输入法（高度变了）：面板让开以后再把正在写的框摆回贴底按钮上方
-if (window.visualViewport) visualViewport.addEventListener('resize', () => { clearTimeout(keepInView.t); keepInView.t = setTimeout(() => keepInView(typing()), 260); });
-// 舞台本身永远不该被滚动（overflow:hidden 也挡不住浏览器为了聚焦而做的程序滚动）
-const stageEl = document.getElementById('stage');
-stageEl.addEventListener('scroll', () => { if (stageEl.scrollTop || stageEl.scrollLeft) { stageEl.scrollTop = 0; stageEl.scrollLeft = 0; } }, { passive: true });
-// iOS 微信里收起键盘后页面常常卡在半截，顺手拉回顶上
-document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { window.scrollTo(0, 0); fitKeyboard(); } }, 60));
-
-// ---------- 烟花画法：像盖上去的木版菊花 ----------
-const FW = {}, FW_ORIGIN = { yuan: [0.5, 0.5], liu: [0.5, 0.3], mei: [0.5, 0.5], huan: [0.5, 0.5], xingguang: [0.5, 0.5], caihong: [0.5, 0.18] }, FW_ORDER = ['yuan', 'mei', 'xingguang', 'liu', 'caihong', 'huan'];
-Object.keys(FW_ORIGIN).forEach((k) => { FW[k] = new Image(); });
-// 烟花图首屏用不到：等页面加载完再下载、提前解码（炸开那一帧不用现解图片），把带宽先让给年兽和筒子
-const loadFW = () => Object.keys(FW_ORIGIN).forEach((k) => { if (FW[k].src) return; FW[k].src = `fw/${k}.png`; if (FW[k].decode) FW[k].decode().catch(() => {}); });
-if (document.readyState === 'complete') setTimeout(loadFW, 300); else addEventListener('load', () => setTimeout(loadFW, 300), { once: true });
-const CHARS = ['元', '旦', '吉', '祥', '如', '意', '福', '喜'];
-function petal(ctx, th, r0, r1, w) { const c = Math.cos(th), s = Math.sin(th), m = (r0 + r1) / 2; ctx.moveTo(c * r0, s * r0); ctx.quadraticCurveTo(c * m + s * w, s * m - c * w, c * r1, s * r1); ctx.quadraticCurveTo(c * m - s * w, s * m + c * w, c * r0, s * r0); }
-const star4 = (ctx, x, y, r, rot = 0) => { for (let k = 0; k < 8; k++) { const th = rot - Math.PI / 2 + k * Math.PI / 4, rr = k % 2 ? r * 0.3 : r; k ? ctx.lineTo(x + Math.cos(th) * rr, y + Math.sin(th) * rr) : ctx.moveTo(x + Math.cos(th) * rr, y + Math.sin(th) * rr); } ctx.closePath(); };
-const set = (el, html) => { const e = document.getElementById(el); if (e.dataset.v !== html) { e.dataset.v = html; e.innerHTML = html; } };
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-const TUBE_KIND = ['jing', 'mei', 'yun', 'zhu', 'lian'];
-// 筒图（去掉了星星）：每张的原图宽高和引信根的 x，单位是原图像素。引信在原图坐标里画，再整体缩放到筒的坐标
-const TUBE_GEO = { jing: [126, 261, 63], lian: [124, 260, 62], mei: [125, 262, 62], yun: [123, 260, 61], zhu: [125, 260, 62] };
-const FUSE_D = (cx) => `M${cx} 64 C${cx - 3} 46 ${cx + 9} 36 ${cx + 5} 16`; // 和 tubes/*.png 里烤进去的那根线同一条曲线
-// 火头（筒的坐标，1 单位约等于屏幕上 1.4 像素）：芯 + 两组轮流闪的火星 + 往外甩、往下落的小火星
-const SPARK = (() => {
-  const ray = (a, r0, r1, c, cls) => `<path class="${cls}" d="M${(Math.cos(a) * r0).toFixed(2)} ${(Math.sin(a) * r0).toFixed(2)} L${(Math.cos(a) * r1).toFixed(2)} ${(Math.sin(a) * r1).toFixed(2)}" stroke="${c}"/>`;
-  let h = '';
-  // 角度和长短都故意不齐，像手刻的火星，不像齿轮
-  const JA = [0, .32, -.18, .45, -.36, .12], LA = [5.4, 3.7, 4.8, 3.4, 5.1, 4], JB = [.22, -.3, .4, -.12, .3, -.42], LB = [3.8, 4.9, 3.5, 4.5, 3.7, 5.2];
-  for (let k = 0; k < 6; k++) h += ray(-Math.PI / 2 + k * Math.PI / 3 + JA[k], 2.3, LA[k], k % 2 ? '#d8402b' : '#e8a93a', 'sp-a');
-  for (let k = 0; k < 6; k++) h += ray(-Math.PI / 2 + Math.PI / 6 + k * Math.PI / 3 + JB[k], 2.3, LB[k], k % 2 ? '#f2e6cf' : '#e8a93a', 'sp-b');
-  const P = [[-6, -5, 0], [7, -3, .12], [-3, 5, .24], [5, 6, .36], [-8, 2, .08], [2, -7, .3]];
-  h += P.map(([dx, dy, d], k) => `<circle class="sp-p" r="${k % 2 ? .7 : .9}" fill="${['#f2e6cf', '#e8a93a', '#d8402b'][k % 3]}" style="--dx:${dx}px;--dy:${dy + 4}px;--d:${d}s"/>`).join('');
-  return h + '<circle r="2.1" fill="#e8a93a"/><circle r="1.1" fill="#f2e6cf"/>';
-})();
-const TUBE = (it, i) => { const k = TUBE_KIND[it.ink % 5], [W, H, cx] = TUBE_GEO[k], sx = 26 / W, sy = 54.3 / H;
-  return `<circle class="pad-disc" cx="0" cy="-29" r="28"/><circle class="pad-ring" cx="0" cy="-29" r="34"/>`
-  + `<image class="tb" href="tubes/${k}-pad.png?v=2" x="-13" y="-54.3" width="26" height="54.3" preserveAspectRatio="none"/><rect data-mouth x="-1" y="-40.5" width="2" height="2" fill="none"/>`
-  + `<g transform="translate(-13 -54.3) scale(${sx.toFixed(5)} ${sy.toFixed(5)})"><path class="fuse-line" d="${FUSE_D(cx)}" style="stroke-width:${(1.25 / sx).toFixed(2)}"/></g>`
-  + `<g class="spark-at" data-sx="${sx}" data-sy="${sy}" transform="translate(${(-13 + (cx + 5) * sx).toFixed(2)} ${(-54.3 + 16 * sy).toFixed(2)})"><g class="pad-spark">${SPARK}</g></g>`; };
-// 按住点燃的进度 p（0→1）：引信从顶端往下烧短，火头跟着走；p=1 烧到底（马上升空）
-function FUSE(p) {
-  const path = document.querySelector('.tube .fuse-line'), at = document.querySelector('.tube .spark-at'); if (!path || !at) return;
-  const L = path.getTotalLength(), left = L * (1 - p), pt = path.getPointAtLength(left);
-  path.style.strokeDasharray = p > 0 ? `${left.toFixed(2)} ${L.toFixed(2)}` : '';
-  path.style.visibility = p >= 1 ? 'hidden' : '';
-  const sx = +at.dataset.sx, sy = +at.dataset.sy;
-  at.setAttribute('transform', `translate(${(-13 + pt.x * sx).toFixed(2)} ${(-54.3 + pt.y * sy).toFixed(2)})`);
-}
-
-// 花型 → 会炸出来的两张图（同一花型两张长得像，轮流用）。id 是后台校验用的老名字，不改；名字按图的长相起：ju=团花、xin=垂柳、xing=星光
-const FW_BY_SHAPE = { ju: ['mei', 'yuan'], xin: ['liu', 'caihong'], xing: ['xingguang', 'huan'] };
-// 升空和绽放的画法交给 app.js 里的 startSky
-window.WB = {
-  rocket(ctx, f, p, x, y, at) {
-    ctx.save(); ctx.lineCap = 'round';
-    if (p < 0.45) { const k = Math.sin(Math.PI * p / 0.45), L = 20 * k; ctx.save(); ctx.translate(f.sx, f.sy);
-      for (let j = 0; j < 7; j++) { const th = -Math.PI / 2 + (j - 3) * 0.24, l = L * (0.6 + 0.4 * f.rnd[j + 40]); ctx.beginPath(); petal(ctx, th, 2, 2 + l, 1.6); ctx.fillStyle = j % 2 ? OCHRE : (j % 3 ? PAPER : f.color); ctx.fill(); }
-      ctx.restore(); }
-    // 尾巴：一截截两头尖的笔触，和烟花本身同一种画法，从米白到赭黄到朱红、越往后越细
-    const tail = Math.min(p, 0.3);
-    for (let k = 0; k < 7; k++) {
-      const u0 = p - tail * (k / 7) - 0.012, u1 = p - tail * ((k + 0.62) / 7) - 0.012; if (u1 < 0) break;
-      const [x0, y0] = at(u0), [x1, y1] = at(u1), w = 2.7 * (1 - k / 8), sway = Math.sin(k * 1.9 + f.i) * 0.5 * k;
-      const mx = (x0 + x1) / 2 + sway, my = (y0 + y1) / 2, L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L * w, ny = (x1 - x0) / L * w;
-      ctx.fillStyle = [PAPER, OCHRE, OCHRE, '#d8402b'][Math.min(3, k >> 1)];
-      ctx.beginPath(); ctx.moveTo(x0 + sway, y0); ctx.quadraticCurveTo(mx + nx, my + ny, x1 + sway, y1); ctx.quadraticCurveTo(mx - nx, my - ny, x0 + sway, y0); ctx.fill();
-    }
-    // 火头：一颗赭黄的四角星，米白的芯，边飞边闪
-    const tw = 1 + 0.2 * Math.sin(p * 42);
-    ctx.beginPath(); star4(ctx, x, y, 9 * tw, p * 1.4); ctx.fillStyle = OCHRE; ctx.fill();
-    ctx.beginPath(); star4(ctx, x, y, 4.2 * tw, p * 1.4); ctx.fillStyle = PAPER; ctx.fill();
-    ctx.restore();
-  },
-  // 绽放：直接用参考图里抠出来的六种烟花，每束一种
-  bloom(ctx, f, a, t) {
-    const style = FW_BY_SHAPE[f.shape] ? FW_BY_SHAPE[f.shape][f.i % 2] : FW_ORDER[f.i % FW_ORDER.length], im = FW[style], [ox, oy] = FW_ORIGIN[style];
-    const out = f.out ? Sky.clamp((performance.now() - f.out) / 600) : 0;
-    const sag = Math.max(0, a - 1.3); // 满开 1.3 秒后：整朵往下坠一点、淡一点，像火星开始落
-    ctx.save(); ctx.translate(f.tx, f.ty + Math.min(16, sag * 11));
-    if (a < 0.24) { const k = a / 0.24; ctx.globalAlpha = 1 - k; // 炸开的一瞬：一圈向外弹开的短笔触
-      for (let j = 0; j < 12; j++) { ctx.beginPath(); petal(ctx, (j / 12) * Math.PI * 2 + f.rnd[3], f.R * (0.08 + 0.5 * k), f.R * (0.26 + 0.85 * k), f.R * 0.032); ctx.fillStyle = j % 3 === 0 ? '#d8402b' : j % 2 ? OCHRE : PAPER; ctx.fill(); }
-      ctx.globalAlpha = 1; }
-    if (im.complete && im.naturalWidth) {
-      const s = 2 * f.R / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
-      const p = Sky.clamp(a / 0.36), e = 1 - Math.pow(1 - p, 3), sc = (0.25 + 0.75 * Sky.back(a / 0.42)) * (1 + 0.012 * Math.sin(t * 1.6 + f.i)) * (1 + 0.12 * out);
-      ctx.scale(sc, sc);
-      if (p < 1) { ctx.beginPath(); ctx.arc((ox - 0.5) * w, (oy - 0.5) * h, Math.hypot(w, h) * e + 2, 0, 7); ctx.clip(); }
-      ctx.globalAlpha = Math.min(1, a / 0.12) * (1 - out) * (1 - Math.min(0.22, sag * 0.18)); ctx.drawImage(im, -w / 2, -h / 2, w, h);
-    }
-    ctx.restore();
+  // English / Chinese toggle, remembered for this visitor
+  const langBtn = document.getElementById('lang');
+  function setLang(en) {
+    document.body.classList.toggle('en', en);
+    document.documentElement.lang = en ? 'en' : 'zh-CN';
+    langBtn.textContent = en ? '中文' : 'English';
+    try { localStorage.setItem('newyearsky.lang', en ? 'en' : 'zh'); } catch (e) {}
   }
-};
+  let saved = null;
+  try { saved = localStorage.getItem('newyearsky.lang'); } catch (e) {}
+  setLang(saved ? saved === 'en' : !/^zh/i.test(navigator.language || 'zh'));
+  langBtn.addEventListener('click', () => setLang(!document.body.classList.contains('en')));
+
+  // Countdown to Beijing time 2027-01-01 00:00 (2026-12-31 16:00 UTC)
+  const OPEN = Date.UTC(2026, 11, 31, 16, 0, 0);
+  const count = document.getElementById('count');
+  const pad = (n) => String(n).padStart(2, '0');
+  function tick() {
+    const left = OPEN - Date.now();
+    const en = document.body.classList.contains('en');
+    if (left <= 0) { count.textContent = en ? 'The skies are open. Happy New Year!' : '夜空已经开放，新年快乐！'; return; }
+    const s = Math.floor(left / 1000), d = Math.floor(s / 86400);
+    count.replaceChildren(
+      Object.assign(document.createElement('span'), { textContent: en ? 'Midnight in Beijing in' : '距北京时间元旦零点' }),
+      Object.assign(document.createElement('b'), { textContent: d }), Object.assign(document.createElement('small'), { textContent: en ? 'days' : '天' }),
+      Object.assign(document.createElement('b'), { textContent: `${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` }));
+  }
+  tick(); setInterval(tick, 1000);
+  langBtn.addEventListener('click', tick);
+
+  // Start the auto-playing story inside the phone
+  const live = document.getElementById('live');
+  live.addEventListener('load', () => { try { live.contentWindow.postMessage({ type: 'sky', demo: true }, '*'); } catch (e) {} });
 </script>
-<script src="app.js"></script>
 </body>
 </html>
