@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的跨年夜空</title>
+<link rel="stylesheet" href="sky.css">
+<link rel="stylesheet" href="motion.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <!-- Same "woodblock print" filters as woodblock.html (reused prototype) -->
+  <filter id="print" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="4" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="g"/>
+    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 14 -10.2" result="holes"/>
+    <feComposite in="d" in2="holes" operator="out"/>
+  </filter>
+</defs></svg>
+<main id="app" class="app">
+  <p class="loading">加载中…</p>
+</main>
+
+<!-- Firework burst + greeting card -->
+<div id="burst" class="burst" hidden>
+  <img id="burstImg" alt="">
+  <div class="reveal" id="reveal">
+    <div class="c-top">新年好</div>
+    <p class="reveal-msg" id="revealMsg"></p>
+    <p class="reveal-from"><span id="revealFrom"></span><b>贺</b></p>
+    <button type="button" class="card-close" id="revealClose">收下</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<div class="grain" aria-hidden="true"></div>
+
+<script src="motion.js"></script>
+<script src="sky.js"></script>
+</body>
+</html>

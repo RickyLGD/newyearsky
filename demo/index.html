@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>我的跨年夜空</title>
+<meta name="description" content="朋友往你的烟花仓库里放一支烟花、留一句元旦祝福；零点后你一支支放。">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+</head>
+<body>
+<style>
+  /* 单一深色样张墙：三台手机并排，横向可滑动 */
+  :root { --bg: #131210; --fg: #efe7d6; --muted: #a8a08e; --line: #2c2a25; --red: #d8402b;
+    --song: "Songti SC", "STSong", "Noto Serif SC", serif; color-scheme: dark; }
+  html { background: var(--bg); color: var(--fg); }
+  body { min-height: 100vh; background: radial-gradient(ellipse 70% 60% at 50% 48%, #24305f 0%, #171a2c 45%, var(--bg) 100%) no-repeat var(--bg); }
+  body { font-family: var(--song); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding-block: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: .12em; }
+  .sub { margin: 0; font-size: 13px; color: var(--muted); letter-spacing: .04em; flex-basis: 100%; }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .ctl button { font: 700 13px var(--song); padding: 7px 13px; border: 1px solid #3a372f; background: none; color: #b9b19f; cursor: pointer; }
+  .ctl button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .ctl button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  main { display: flex; gap: 28px; padding-block: 24px 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); overflow-x: auto; scroll-snap-type: x mandatory; }
+  figure { margin: 0 auto; flex: none; scroll-snap-align: center; }
+  figure:first-child { margin-left: auto; } figure:last-child { margin-right: auto; }
+  /* 电脑上：按真实手机屏幕 390×844 显示，外面一圈机身，整体等比缩小到放得下 */
+  .phone { --s: 1; width: calc(414px * var(--s)); height: calc(868px * var(--s)); }
+  .phone-body { width: 414px; height: 868px; padding: 12px; box-sizing: border-box; border-radius: 58px; background: #050505; box-shadow: 0 0 0 2px #3a372f, 0 24px 60px rgba(0, 0, 0, .6); transform: scale(var(--s)); transform-origin: 0 0; }
+  .phone-body iframe { display: block; width: 390px; height: 844px; border: 0; border-radius: 46px; background: #000; }
+  figcaption { padding-top: 14px; }
+  figcaption b { font-size: 19px; font-weight: 900; letter-spacing: .1em; }
+  figcaption b i { font-style: normal; color: var(--red); margin-right: 8px; }
+  figcaption p { margin: 6px 0 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
+  .fab, .ctl-close { display: none; }
+  /* 手机上：整页就是那片夜空，样张控制收进顶上一颗小按钮 */
+  @media (max-width: 600px) {
+    html, body { height: 100%; overflow: hidden; }
+    main { padding: 0; gap: 0; overflow: hidden; }
+    figure { width: 100vw; margin: 0; }
+    .phone { width: 100vw; height: 100vh; height: 100dvh; }
+    .phone-body { width: 100%; height: 100%; padding: 0; border-radius: 0; box-shadow: none; transform: none; }
+    .phone-body iframe { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; }
+    header { position: fixed; z-index: 10; left: 0; right: 0; top: 0; background: rgba(19, 18, 16, .97); padding-top: max(14px, env(safe-area-inset-top, 0px)); box-shadow: 0 12px 40px rgba(0, 0, 0, .6); transform: translateY(-105%); transition: transform .3s cubic-bezier(.2, .9, .3, 1); }
+    body.ctl-open header { transform: none; }
+    header .note { display: block; margin: 0; padding: 0; font-size: 12px; flex-basis: 100%; }
+    .ctl button { min-height: 40px; }
+    .fab { display: block; position: fixed; z-index: 9; left: 50%; top: max(8px, env(safe-area-inset-top, 0px)); translate: -50% 0; font: 700 12px var(--song); letter-spacing: .1em; padding: 6px 12px; border: 1px solid rgba(239, 231, 214, .35); border-radius: 999px; background: rgba(19, 18, 16, .55); color: var(--fg); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    .ctl-close { display: block; margin-left: auto; font: 700 13px var(--song); padding: 8px 14px; border: 1px solid #3a372f; background: none; color: var(--fg); }
+    body > .note { display: none; }
+  }
+  .note { max-width: 70ch; margin: 0 auto; padding-block: 8px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); font-size: 12px; line-height: 1.8; color: #7d7667; }
+</style>
+
+<header>
+  <h1>我的跨年夜空</h1><a href="en/" lang="en" style="color:inherit">English</a><button class="ctl-close" id="ctlClose">收起</button>
+  <div class="ctl"><button id="demo" class="on">▶ 自动演示</button></div>
+  <div class="ctl"><button data-view="owner">主人视角</button><button data-view="friend">朋友视角</button></div>
+  <div class="ctl"><button data-after="0">零点前</button><button data-after="1">零点后</button></div>
+  <div class="ctl"><button id="many">试试 26 支</button></div>
+  <p class="sub">朋友往你的烟花仓库里放一支烟花、留一句祝福；北京时间 2027 年元旦零点后，你点哪支就放哪支。</p>
+</header>
+<button class="fab" id="fab">样张控制 ▾</button>
+<main>
+  <figure><div class="phone" id="phone"><div class="phone-body"><iframe src="woodblock.html" title="我的跨年夜空"></iframe></div></div></figure>
+</main>
+<p class="note">自动演示循环一遍完整流程：零点前仓库里有五支烟花，又有两位朋友各放进一支；到了零点，黄历翻到元旦，点仓库里的一支，它跳上发射台、亮出名字，按住按钮点燃引信后升空、在夜空里炸开，弹出祝福；收下后烟花散去，再点下一支。点一下手机就停止演示，可以自己操作：切到朋友视角点底部按钮，选一支筒、写祝福、放进仓库；切回主人视角和零点后，点仓库里的筒让它上发射台，再按住底部按钮点燃引信。这是样张，数据只留在你自己的浏览器里，不会发给任何人。</p>
+
+<script>
+  const frames = [...document.querySelectorAll('iframe')];
+  const send = (m) => frames.forEach((f) => { try { f.contentWindow.postMessage(Object.assign({ type: 'sky' }, m), '*'); } catch (e) {} });
+  const demoBtn = document.getElementById('demo');
+  const state = { view: 'owner', after: false };
+  function paint(demo) {
+    demoBtn.classList.toggle('on', demo);
+    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', !demo && b.dataset.view === state.view));
+    document.querySelectorAll('[data-after]').forEach((b) => b.classList.toggle('on', !demo && (b.dataset.after === '1') === state.after));
+  }
+  frames.forEach((f) => f.addEventListener('load', () => { try { f.contentWindow.postMessage({ type: 'sky', demo: true }, '*'); } catch (e) {} }));
+  demoBtn.addEventListener('click', () => { send({ demo: true }); paint(true); });
+  document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; send({ view: state.view, after: state.after, reset: true }); paint(false); }));
+  document.querySelectorAll('[data-after]').forEach((b) => b.addEventListener('click', () => { state.after = b.dataset.after === '1'; send({ view: state.view, after: state.after, reset: true }); paint(false); }));
+  document.getElementById('many').addEventListener('click', () => { send({ view: state.view, after: state.after, reset: true, count: 26 }); paint(false); });
+  // 手机上点了控制按钮就收起面板，回到夜空
+  const panel = (open) => document.body.classList.toggle('ctl-open', open);
+  document.getElementById('fab').addEventListener('click', () => panel(true));
+  document.getElementById('ctlClose').addEventListener('click', () => panel(false));
+  document.querySelectorAll('.ctl button').forEach((b) => b.addEventListener('click', () => setTimeout(() => panel(false), 150)));
+  // 电脑上把手机整体缩小到窗口里放得下
+  const phone = document.getElementById('phone');
+  function fit() {
+    if (innerWidth <= 600) return phone.style.removeProperty('--s');
+    const top = phone.getBoundingClientRect().top + scrollY;
+    phone.style.setProperty('--s', Math.min(1, (innerHeight - top - 24) / 868, (innerWidth - 32) / 414).toFixed(3));
+  }
+  fit(); addEventListener('resize', fit);
+  addEventListener('message', (e) => { if (e.data && e.data.type === 'sky-demo-stopped') demoBtn.classList.remove('on'); });
+</script>
+
+</body>
+</html>
