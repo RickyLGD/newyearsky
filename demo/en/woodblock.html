@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>New Year Sky · Woodblock Print</title>
+<link rel="stylesheet" href="../core.css">
+<link rel="stylesheet" href="../motion.css">
+<style>
+  /* New Year Sky · Woodblock Print
+     只用五块“色版”：靛蓝、朱红、赭黄、纸白、墨线。色块和墨线故意错开一点（套印不准），
+     边缘手刻般不齐，墨色里透出纸的斑点。倒计时是一本老黄历。 */
+  :root { --page: #2a2622; --ink: #1d1a17; --paper: #f2e6cf; --red: #d8402b; --ochre: #e8a93a; --indigo: #243b78; --navy: #172a5c;
+    --han: "Libian SC", "Baoli SC", "Songti SC", "STSong", serif; --song: "Songti SC", "STSong", "Noto Serif SC", serif; --num: "Bodoni 72", Didot, "Songti SC", serif; }
+  .stage { background: var(--paper); font-family: var(--song); color: var(--ink); }
+  .rough { filter: url(#print); }
+  .frame { position: absolute; inset: 12px 12px calc(168px + var(--sb)); overflow: hidden; }
+  .scene { width: 100%; height: 100%; display: block; overflow: visible; }
+  .sprites { position: absolute; inset: 12px 12px calc(168px + var(--sb)); overflow: hidden; z-index: 2; pointer-events: none; }
+  .sprites .tube, .sprites .nian { pointer-events: auto; cursor: pointer; }
+  .tube.spent image.tb { clip-path: inset(27% 0 0 0); }
+  .grain { position: absolute; inset: 0; z-index: 40; pointer-events: none; mix-blend-mode: multiply; opacity: .3;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='2'/%3E%3CfeColorMatrix values='0 0 0 0 .42  0 0 0 0 .34  0 0 0 0 .22  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .stage.thump .frame { animation: press .28s ease-out; }
+  @keyframes press { 20% { transform: translate(1.5px, 2px); } 50% { transform: translate(-1px, -1px); } }
+
+  /* 色版（下层，整体错开）与墨线版（上层） */
+  .fills .f-indigo { fill: var(--indigo); } .fills .f-navy { fill: var(--navy); } .fills .f-red { fill: var(--red); }
+  .fills .f-ochre { fill: var(--ochre); } .fills .f-cream { fill: var(--paper); } .fills .f-var { fill: var(--c); }
+  .fills .carve { fill: none; stroke: var(--paper); stroke-width: 1.5; stroke-linecap: round; }
+  .fills .ink { display: none; }
+  .lines .k { stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+  .lines .k.thin { stroke-width: 1.5; }
+  .lines .ink { fill: var(--ink); }
+  .scene text { font-family: var(--song); font-weight: 900; }
+  /* 年兽 */
+  .fills .n-f1 { fill: var(--red); } .fills .n-f2 { fill: var(--ochre); } .fills .n-f3, .fills .n-w { fill: var(--paper); }
+  .fills .n-mouth { fill: #7c1f14; } .fills .n-tongue { fill: #ef8f86; }
+  .lines .n-f1 { fill: var(--red); } .lines .n-f2 { fill: var(--ochre); } .lines .n-f3, .lines .n-w { fill: var(--paper); } .lines .n-mouth { fill: #7c1f14; } .lines .n-tongue { fill: #ef8f86; }
+  .lines .n-k { stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; }
+  .lines .n-l { stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .lines .n-lb { stroke-width: 3.2; }
+  .lines .n-ink { fill: var(--ink); } .lines .n-hl { fill: var(--paper); }
+  .lines .n-arm-k { stroke: var(--ink); stroke-width: 13; } .lines .n-arm { stroke: var(--red); stroke-width: 8; }
+  /* 烟花筒 */
+  .tube .spark { transform-box: fill-box; transform-origin: 50% 50%; animation: twirl 1.6s steps(4) infinite; }
+  @keyframes twirl { to { transform: rotate(360deg); } }
+  .tube.spent .spark, .tube.spent .fuseline { display: none; }
+  .tube.spent { opacity: .8; }
+
+  .sheet .row:has(#shapes) { display: none; }
+  .hdr { display: none; }
+  /* After midnight题签和黄历缩小靠边，把夜空让给烟花 */
+  .cart { transform-origin: 0 0; transition: scale .6s 1s; } .cal { transform-origin: 100% 0; transition: scale .6s 1s; }
+  .is-after .cart { scale: .8; } .is-after .cal { scale: .72; }
+  /* Firework collection：底部一块纸面板，所有筒收在里面，横向滑动 */
+  .stage { --veil: rgba(12, 16, 44, .34); }
+  .depot { left: 12px; right: 12px; bottom: calc(12px + var(--sb)); height: 156px; box-sizing: border-box; background: var(--paper); border-top: 3px solid var(--ink); padding: 6px 12px 0; }
+  .depot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .depot-head b { font: 400 15px/1.2 var(--han); letter-spacing: .14em; }
+  .depot-head span { font: 700 12px/1.2 var(--song); letter-spacing: .06em; color: #6b6257; }
+  .depot-head span em { font: 700 16px/1 var(--num); font-style: normal; color: var(--red); margin: 0 2px; }
+  .depot-row { gap: 6px; margin: 0 -12px; padding: 1px 12px 0; height: 66px; }
+  .dp { width: 40px; }
+  .dp-name { margin-top: 1px; max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 11px/1.25 var(--song); color: var(--ink); }
+  .dp.done .dp-art { opacity: .45; }
+  .dp.done::after { content: 'Opened'; position: absolute; left: 50%; top: 16px; translate: -50% 0; rotate: -12deg; padding: 1px 4px 0; border: 1.5px solid var(--red); color: var(--red); background: var(--paper); font: 400 11px/1.3 var(--han); white-space: nowrap; }
+  .slip { display: none; }
+  .card-wrap { align-items: center; padding-bottom: var(--sb); } /* New Year Wishes放在屏幕正中 */
+  .nametag { background: var(--paper); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 999px; padding: 6px 14px 4px; font: 400 17px/1.2 var(--han); letter-spacing: .1em; }
+  /* 仓库“全部”页 */
+  .depot-all { position: relative; margin-left: 8px; padding: 3px 10px 2px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--ochre); color: var(--ink); font: 700 12px/1.3 var(--song); vertical-align: 1px; }
+  .depot-all::before { content: ''; position: absolute; inset: -12px -8px; } /* 小按钮，手指够得着的范围放大 */
+  .depot-sheet { background: var(--paper); border-top: 3px solid var(--ink); padding: 14px 14px calc(18px + var(--sb)); }
+  .ds-head b { font: 400 20px/1.2 var(--han); letter-spacing: .14em; }
+  .ds-head button { border: 2px solid var(--ink); background: var(--ink); color: var(--paper); padding: 5px 14px 4px; font: 400 14px var(--han); letter-spacing: .2em; text-indent: .2em; }
+  .ds-grid { margin-top: 12px; gap: 12px 4px; padding-bottom: 6px; }
+  .ds-grid .dp { width: 54px; } .ds-grid .dp img { width: 34px; height: 71px; } .ds-grid .dp-name { max-width: 56px; font-size: 11px; }
+  .ds-grid .dp.done::after { top: 26px; }
+  /* 年兽的话：Before midnight在它头顶冒一个气泡，隔几秒换一句 */
+  .say { position: absolute; right: 18px; bottom: calc(178px + var(--sb) + 142px * var(--k)); z-index: 4; max-width: 176px; padding: 8px 12px 6px; background: var(--paper); border: 2.5px solid var(--ink); border-radius: 16px; font: 700 13.5px/1.45 var(--song); color: var(--ink); pointer-events: none; transform-origin: 80% 100%; }
+  .say::after { content: ''; position: absolute; right: 44px; bottom: -9px; width: 14px; height: 14px; background: var(--paper); border-right: 2.5px solid var(--ink); border-bottom: 2.5px solid var(--ink); transform: rotate(45deg) skew(8deg, 8deg); }
+  .say.pop { animation: sayPop .45s cubic-bezier(.3, 1.5, .5, 1) both; }
+  @keyframes sayPop { from { transform: scale(.5) translateY(10px); opacity: 0; } }
+  .say[hidden] { display: none; }
+  .nian.talk { transform-box: fill-box; transform-origin: 50% 100%; animation: nTalk .8s ease; }
+  @keyframes nTalk { 25% { rotate: -7deg; } 55% { rotate: 5deg; } 80% { rotate: -2deg; } }
+  /* 面板里选筒的Style */
+  .ink-sw.pic { width: auto; height: auto; background: none; border: 2px solid transparent; border-radius: 10px; padding: 4px 5px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: 700 11px/1.3 var(--song); color: var(--ink); }
+  .ink-sw.pic.on { background: var(--ochre); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); transform: translate(-1px, -1px); }
+  .sheet .inks { gap: 4px; }
+  /* 主人按住底部按钮点燃引信：按钮从左往右烧成赭黄 */
+  .btn.burning { background: linear-gradient(90deg, var(--ochre) calc(var(--p, 0) * 100%), var(--red) 0); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  .depot-row:empty::before { content: 'Your firework will appear here'; align-self: center; margin: 0 auto; font: 700 12px var(--song); color: #8a8073; letter-spacing: .08em; }
+  /* 题签：竖排红底 */
+  .cart { position: absolute; left: 26px; top: calc(28px + var(--st)); z-index: 5; writing-mode: vertical-rl; background: var(--red); color: var(--paper);
+    border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); padding: 12px 5px 10px; font: 400 23px/1.25 var(--han); letter-spacing: .14em; }
+  .cart::before, .cart::after { content: ''; position: absolute; left: 4px; right: 4px; height: 0; border-top: 1.5px solid var(--paper); }
+  .cart::before { top: 4px; } .cart::after { bottom: 4px; }
+  /* 老黄历 */
+  .cal { position: absolute; right: 26px; top: calc(34px + var(--st)); z-index: 5; width: 122px; text-align: center; background: var(--paper); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); transform: rotate(2.2deg); }
+  .cal::before { content: ''; position: absolute; left: 50%; top: -11px; width: 10px; height: 16px; margin-left: -5px; background: var(--ink); border-radius: 5px; }
+  .cal-head { background: var(--red); color: var(--paper); font: 900 13px/1 var(--song); letter-spacing: .32em; text-indent: .32em; padding: 8px 0 6px; border-bottom: 2.5px solid var(--ink); }
+  .cal-num { font: 700 70px/.92 var(--num); color: var(--red); padding-top: 9px; letter-spacing: -.03em; }
+  .cal-unit { font: 900 14px/1.2 var(--song); letter-spacing: .1em; }
+  .cal-time { margin: 7px 9px 0; padding: 5px 0 4px; border-top: 1.5px solid var(--ink); font: 700 15px/1 var(--num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cal-time small { font: 700 9px var(--song); margin: 0 2px 0 1px; }
+  .cal-foot { font: 700 9px/1 var(--song); padding: 2px 0 7px; letter-spacing: .12em; }
+  /* 签条 */
+  .slip { position: absolute; left: 78px; top: 186px; z-index: 5; background: var(--paper); border: 2px solid var(--ink); padding: 4px 9px 3px; font: 900 12.5px/1.3 var(--song); letter-spacing: .06em; transform: rotate(-4deg); box-shadow: 3px 3px 0 var(--ink); }
+  .slip b { color: var(--red); font: 700 19px/1 var(--num); margin: 0 2px; }
+  .btn { position: absolute; left: 28px; right: 28px; bottom: calc(18px + var(--sb)); z-index: 6; height: 44px; touch-action: none; -webkit-user-select: none; user-select: none; background: var(--red); color: var(--paper); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink);
+    font: 400 18px/1 var(--han); letter-spacing: .22em; text-indent: .22em; transition: transform .07s, box-shadow .07s; }
+  .btn:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--ink); }
+
+  @media (max-height: 680px) {
+    .cart { font-size: 20px; left: 20px; top: calc(20px + var(--st)); } .cal { right: 20px; top: calc(26px + var(--st)); scale: .84; }
+    .is-after .cart { scale: .72; } .is-after .cal { scale: .62; }
+    .say { font-size: 13px; max-width: 164px; }
+    .c-msg { margin: 18px 20px 10px; font-size: 21px; }
+  }
+  @media (max-height: 600px) { .cal { scale: .74; } .is-after .cal { scale: .56; } .sheet { gap: 10px; padding-top: 14px; } .sheet h2 { font-size: 21px; } }
+  /* 面板、祝福签 */
+  .sheet { padding-bottom: calc(20px + var(--sb)); max-height: 100%; overflow-y: auto; background: var(--paper); border-top: 3px solid var(--ink); font-family: var(--song); font-weight: 700; }
+  .sheet h2 { font: 400 24px var(--han); letter-spacing: .2em; }
+  .sheet .row label { font-size: 14px; }
+  .ink-sw { background: var(--c); border: 2.5px solid var(--ink); } .ink-sw.on { box-shadow: 3px 3px 0 var(--ink); transform: translate(-2px, -2px) rotate(-4deg); }
+  .shape-sw { background: var(--paper); border: 2.5px solid var(--ink); font: 400 20px var(--han); } .shape-sw.on { background: var(--ochre); box-shadow: 3px 3px 0 var(--ink); transform: translate(-2px, -2px); }
+  .sheet textarea, .sheet input { background: #fbf3e1; border: 2px solid var(--ink); padding: 10px 12px; font: 700 16px/1.5 var(--song); color: var(--ink); }
+  .fuse { height: 54px; background: var(--red); color: var(--paper); border: 2.5px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); font: 400 21px var(--han); letter-spacing: .2em; }
+  .fuse i { background: var(--ochre); mix-blend-mode: multiply; }
+  .card { width: min(268px, calc(100vw - 52px)); background: var(--paper); border: 2.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); padding-bottom: 18px; transform: rotate(-2deg); animation: stamp .32s cubic-bezier(.2, 1.4, .4, 1) both; filter: url(#print); }
+  @keyframes stamp { from { transform: rotate(4deg) scale(1.5); opacity: 0; } }
+  .card-body { width: 100%; }
+  .c-top { color: var(--ink); font: 400 17px var(--han); letter-spacing: .5em; text-indent: .5em; padding: 9px 0 7px; border-bottom: 2.5px solid var(--ink); text-align: center; }
+  .c-msg { margin: 24px 22px 14px; font: 900 23px/1.6 var(--song); text-align: center; }
+  .c-from { margin: 0 22px; display: flex; justify-content: flex-end; align-items: center; gap: 8px; font: 700 15px var(--song); }
+  .c-from b { width: 30px; height: 30px; display: grid; place-items: center; background: var(--red); color: var(--paper); font: 400 19px var(--han); transform: rotate(5deg); }
+  .card-close { background: var(--ink); color: var(--paper); border: 0; padding: 9px 26px; font: 400 16px var(--han); letter-spacing: .3em; text-indent: .3em; }
+  .toast { background: var(--ink); color: var(--paper); padding: 8px 14px; font: 700 13px var(--song); }
+</style>
+<link rel="stylesheet" href="english.css?v=journey">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="print" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="4" result="w"/>
+    <feDisplacementMap in="SourceGraphic" in2="w" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="g"/>
+    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 14 -10.2" result="holes"/>
+    <feComposite in="d" in2="holes" operator="out"/>
+  </filter>
+  <filter id="edge" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg>
+
+<div id="stage" class="stage">
+  <div class="frame rough" id="frame"></div>
+  <div class="sprites" id="sprites"></div>
+  <canvas id="fx"></canvas>
+  <div class="hdr" id="hdr"></div>
+  <div class="say" id="say" hidden></div>
+  <div class="cart rough" id="cart"></div>
+  <div class="cal rough">
+    <div class="cal-head" id="calHead"></div><div class="cal-num" id="calNum"></div><div class="cal-unit" id="calUnit"></div>
+    <div class="cal-time" id="calTime"></div><div class="cal-foot" id="calFoot"></div>
+  </div>
+  <div class="slip rough" id="slip"></div>
+  <button class="btn rough" id="mainBtn"></button>
+  <div class="grain"></div>
+</div>
+
+<script src="core.js?v=journey"></script>
+<script src="../motion.js"></script>
+<script>
+const INK = '#1d1a17', PAPER = '#f2e6cf', OCHRE = '#e8a93a';
+const dbl = (s) => `<g class="fills" fill="none" stroke="none" transform="translate(1.3 1.1)">${s}</g><g class="lines" fill="none">${s}</g>`;
+const rnd = (() => { let s = 11; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
+
+// ---------- 版画场景 ----------
+let S = `<rect class="f-indigo" x="-60" y="-700" width="486" height="1470"/>`;
+{ let q = 77; const r2 = () => ((q = (q * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 70; i++) { const x = r2() * 366, y = -460 + r2() * 452, l = 3 + r2() * 10; S += `<path class="carve" d="M${x.toFixed(1)} ${y.toFixed(1)} l${l.toFixed(1)} ${(-l * 0.18).toFixed(1)}" opacity="${(0.18 + r2() * 0.4).toFixed(2)}"/>`; }
+  for (let i = 0; i < 12; i++) { const x = 20 + r2() * 326, y = -440 + r2() * 430, r = 2.5 + r2() * 2.5, k = r * 0.3; S += `<path class="f-cream" d="M${x} ${y - r} L${x + k} ${y - k} L${x + r} ${y} L${x + k} ${y + k} L${x} ${y + r} L${x - k} ${y + k} L${x - r} ${y} L${x - k} ${y - k} Z"/>`; } }
+for (let i = 0; i < 110; i++) { const x = rnd() * 366, y = rnd() * 610, l = 3 + rnd() * 10; S += `<path class="carve" d="M${x.toFixed(1)} ${y.toFixed(1)} l${l.toFixed(1)} ${(-l * 0.18).toFixed(1)}" opacity="${(0.18 + rnd() * 0.4).toFixed(2)}"/>`; }
+for (let i = 0; i < 18; i++) { const x = 20 + rnd() * 326, y = 20 + rnd() * 500, r = 2.5 + rnd() * 2.5, q = r * 0.3; S += `<path class="f-cream" d="M${x} ${y - r} L${x + q} ${y - q} L${x + r} ${y} L${x + q} ${y + q} L${x} ${y + r} L${x - q} ${y + q} L${x - r} ${y} L${x - q} ${y - q} Z"/>`; }
+// 月亮和Cloud
+S += `<g class="deco" transform="translate(0 50)"><circle class="f-cream k" cx="130" cy="122" r="32"/><path class="k thin" d="M110 134 q20 11 42 -3 M116 143 q14 7 28 -2 M112 112 q8 -8 18 -6"/>`;
+const cloud = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><path class="f-cream k" d="M0 0 c-13 0 -15 -17 -2 -19 c0 -15 21 -19 27 -6 c9 -11 28 -4 25 9 c13 0 15 16 0 16 Z"/><path class="k thin" d="M12 -8 c5 -7 14 -1 9 5 M30 -6 c5 -5 11 0 7 4"/></g>`;
+S += cloud(176, 172, 0.7) + cloud(292, 262, 0.95) + cloud(8, 396, 1.15) + '</g>';
+// 远处的屋脊
+S += `<path class="f-navy" d="M-8 600 V540 H26 L44 518 H98 L116 540 H150 V506 L172 484 L194 506 V540 H228 L248 516 H312 L330 540 H374 V600 Z"/>`;
+[[58, 528], [72, 528], [166, 512], [262, 526], [278, 526], [294, 526]].forEach(([x, y]) => (S += `<rect class="f-ochre" x="${x}" y="${y}" width="7" height="8"/>`));
+// 灯笼串
+S += `<path class="k thin" d="M-8 548 Q92 596 183 566 Q282 534 374 572"/>`;
+[[34, 566], [92, 580], [150, 576], [216, 558], [276, 552], [336, 560]].forEach(([x, y], i) => (S += `<ellipse class="${i % 2 ? 'f-ochre' : 'f-red'} k" cx="${x}" cy="${y + 9}" rx="7.5" ry="8.5"/><path class="k thin" d="M${x - 4} ${y + 1} h8 M${x - 4} ${y + 17} h8 M${x} ${y + 18} v6"/>`));
+// 屋顶：瓦是刻出来的白线
+S += `<path class="f-navy k" d="M-8 632 H374 V764 H-8 Z"/>`;
+for (let r = 0; r < 7; r++) for (let x = -10 + (r % 2) * 11; x < 370; x += 22) S += `<path class="carve" d="M${x} ${650 + r * 16} q11 12 22 0"/>`;
+S += `<path class="f-red k" d="M-8 632 H374 V644 H-8 Z"/><path class="f-ochre k" d="M-8 618 H374 V632 H-8 Z"/>`;
+for (let x = 8; x < 366; x += 24) S += `<circle class="ink" cx="${x}" cy="638" r="1.8"/>`;
+// 发射台：屋脊上一张小红案
+S += `<path class="f-red k" d="M155 618 v-6 h56 v6 Z"/><path class="f-ochre k thin" d="M163 612 v-4 h40 v4 Z"/>`;
+
+document.getElementById('frame').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice">${dbl(S)}</svg>`;
+document.getElementById('sprites').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice"><g id="tubes"></g><g transform="translate(303 625)"><g class="nian" data-pose="idle"><g class="n-bob"><image href="../nian.png" x="-56" y="-118" width="112" height="117.5"/><g class="p-ears"><path d="M-46 -112 l-7 -11 M-58 -98 l-12 -5 M46 -112 l7 -11 M58 -98 l12 -5" fill="none" stroke="#e8a93a" stroke-width="4" stroke-linecap="round"/></g></g></g></g></svg>`;
+
+SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪烁的星：见 motion.js
+
+function fitScene() {
+  const fr = document.getElementById('frame').getBoundingClientRect(); if (!fr.width) return;
+  const mode = fr.height / fr.width > 652 / 366 ? 'xMidYMax meet' : 'xMidYMax slice';
+  document.querySelectorAll('.scene').forEach((v) => v.setAttribute('preserveAspectRatio', mode));
+  document.getElementById('stage').style.setProperty('--k', (fr.width / 366).toFixed(3));
+}
+fitScene(); addEventListener('resize', fitScene);
+if (window.visualViewport) visualViewport.addEventListener('resize', fitScene);
+// iOS 微信里Close键盘后页面常常卡在半截，顺手拉回顶上
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) window.scrollTo(0, 0); }, 60));
+
+// ---------- 烟花画法：像盖上去的木版菊花 ----------
+const FW = {}, FW_ORIGIN = { yuan: [0.5, 0.5], liu: [0.5, 0.3], mei: [0.5, 0.5], huan: [0.5, 0.5], xingguang: [0.5, 0.5], caihong: [0.5, 0.18] }, FW_ORDER = ['yuan', 'mei', 'xingguang', 'liu', 'caihong', 'huan'];
+Object.keys(FW_ORIGIN).forEach((k) => { FW[k] = new Image(); FW[k].src = `../fw/${k}.png`; if (FW[k].decode) FW[k].decode().catch(() => {}); }); // 提前解码，炸开那一帧不用现解图片
+const CHARS = ['元', '旦', '吉', '祥', '如', '意', '福', '喜'];
+function petal(ctx, th, r0, r1, w) { const c = Math.cos(th), s = Math.sin(th), m = (r0 + r1) / 2; ctx.moveTo(c * r0, s * r0); ctx.quadraticCurveTo(c * m + s * w, s * m - c * w, c * r1, s * r1); ctx.quadraticCurveTo(c * m - s * w, s * m + c * w, c * r0, s * r0); }
+const star4 = (ctx, x, y, r, rot = 0) => { for (let k = 0; k < 8; k++) { const th = rot - Math.PI / 2 + k * Math.PI / 4, rr = k % 2 ? r * 0.3 : r; k ? ctx.lineTo(x + Math.cos(th) * rr, y + Math.sin(th) * rr) : ctx.moveTo(x + Math.cos(th) * rr, y + Math.sin(th) * rr); } ctx.closePath(); };
+const set = (el, html) => { const e = document.getElementById(el); if (e.dataset.v !== html) { e.dataset.v = html; e.innerHTML = html; } };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const TUBE_KIND = ['jing', 'mei', 'yun', 'zhu', 'lian'];
+const TUBE = (it, i) => `<image class="tb" href="../tubes/${TUBE_KIND[it.ink % 5]}.png" x="-13" y="-54.3" width="26" height="54.3"/><rect data-mouth x="-1" y="-40.5" width="2" height="2" fill="none"/>`;
+
+// ---------- 年兽的话（Before midnight）----------
+let sayBump = 0, sayKey = '';
+function sayLines(o) {
+  if (o.guided) {
+    if (!o.mine) return ['Tuck a New Year wish inside a firework for Zhou.'];
+    if (!o.after) return ['Your wish is sealed. Preview midnight to open it now.'];
+    if (o.armed) return ['Hold the red button for one second to launch.'];
+    if (o.opened) return ['Your wish is open. You can read it again.'];
+    return null;
+  }
+  if (o.view !== 'owner') {
+    if (o.after) return o.mine ? [`It is midnight! ${o.owner} is launching fireworks.`, 'Yours is waiting to be lit, too.', 'You can have a sky of your own, too.'] : [`It is midnight! ${o.owner} is launching fireworks.`, 'There is still time to leave one.'];
+    if (o.mine) return ['Received! Your firework is in the collection.', `${o.owner} can read your wish after midnight.`, 'Your wish is meant for the recipient.', 'You can have a sky of your own, too.'];
+    return [`Leave a wish for ${o.owner}.`, 'Write down what you have been meaning to say.', 'Tap below to leave a firework.', 'Wishes stay sealed until midnight.'];
+  }
+  if (o.after) return o.armed ? ['Hold the button below to light the fuse!'] : o.busy || o.opened ? null : ['It is midnight! Choose a firework below.'];
+  const L = [`${o.d} days until New Year`, 'Invite friends to fill your sky!', 'Each tube hides a wish until midnight.'];
+  if (o.n === 0) L.unshift('No fireworks yet. Invite your friends!');
+  else if (o.n < 8) L.unshift(`${o.n} fireworks are waiting!`);
+  else if (o.n < 20) L.unshift(`Wow, ${o.n}! Swipe to browse them.`);
+  else L.unshift(`${o.n} fireworks! So many friends thinking of you.`);
+  return L;
+}
+function say(o) {
+  const el = document.getElementById('say'); if (!el) return;
+  const L = sayLines(o); if (!L) { el.hidden = true; sayKey = ''; return; }
+  const txt = L[(Math.floor(Date.now() / 5200) + sayBump) % L.length];
+  el.hidden = false; if (txt === sayKey) return; sayKey = txt; el.textContent = txt;
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('talk'); void n.getBoundingClientRect(); n.classList.add('talk'); });
+}
+document.getElementById('sprites').addEventListener('click', (e) => { if (e.target.closest('.nian')) { sayBump++; sayKey = ''; } });
+
+startSky({
+  inks: [{ name: 'Classic', css: '#d8402b' }, { name: 'Plum', css: '#e8a93a' }, { name: 'Cloud', css: '#f2e6cf' }, { name: 'Bamboo', css: '#4a9a80' }, { name: 'Lotus', css: '#ef8f86' }],
+  inkLabel: 'Style', sheetTitle: 'Write a wish for Zhou', inkIcon: (k, i) => `<img src="../tubes/${TUBE_KIND[i]}.png" width="30" height="63" alt="">`,
+  sky: (st) => (st.after ? { x0: 0.07, x1: 0.93, y0: 0.15, y1: 0.61 } : { x0: 0.15, x1: 0.85, y0: 0.33, y1: 0.67 }), R: 132, maxTubes: 16, depotFit: 7, depot: true, pad: { x: 183, y: 608, s: 1.0, h: 39.6 }, burstY: 0.25,
+  tubeIcon: (it, i) => `<img src="../tubes/${TUBE_KIND[it.ink % 5]}.png" width="23" height="48" alt="">`,
+  slot: (i) => (i < 8 ? { x: 22 + i * 27, y: 618, s: 1.12, z: 1 } : { x: 35 + (i - 8) * 27, y: 613, s: 0.9, z: 0 }),
+  tube: (it, i) => TUBE(it, i),
+  // 升空：一颗四角星火头，身后拖着一截截笔触
+  rocket(ctx, f, p, x, y, at) {
+    ctx.save(); ctx.lineCap = 'round';
+    if (p < 0.45) { const k = Math.sin(Math.PI * p / 0.45), L = 20 * k; ctx.save(); ctx.translate(f.sx, f.sy);
+      for (let j = 0; j < 7; j++) { const th = -Math.PI / 2 + (j - 3) * 0.24, l = L * (0.6 + 0.4 * f.rnd[j + 40]); ctx.beginPath(); petal(ctx, th, 2, 2 + l, 1.6); ctx.fillStyle = j % 2 ? OCHRE : (j % 3 ? PAPER : f.color); ctx.fill(); }
+      ctx.restore(); }
+    // 尾巴：一截截两头尖的笔触，和烟花本身同一种画法，从米白到赭黄到朱红、越往后越细
+    const tail = Math.min(p, 0.3);
+    for (let k = 0; k < 7; k++) {
+      const u0 = p - tail * (k / 7) - 0.012, u1 = p - tail * ((k + 0.62) / 7) - 0.012; if (u1 < 0) break;
+      const [x0, y0] = at(u0), [x1, y1] = at(u1), w = 2.7 * (1 - k / 8), sway = Math.sin(k * 1.9 + f.i) * 0.5 * k;
+      const mx = (x0 + x1) / 2 + sway, my = (y0 + y1) / 2, L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L * w, ny = (x1 - x0) / L * w;
+      ctx.fillStyle = [PAPER, OCHRE, OCHRE, '#d8402b'][Math.min(3, k >> 1)];
+      ctx.beginPath(); ctx.moveTo(x0 + sway, y0); ctx.quadraticCurveTo(mx + nx, my + ny, x1 + sway, y1); ctx.quadraticCurveTo(mx - nx, my - ny, x0 + sway, y0); ctx.fill();
+    }
+    // 火头：一颗赭黄的四角星，米白的芯，边飞边闪
+    const tw = 1 + 0.2 * Math.sin(p * 42);
+    ctx.beginPath(); star4(ctx, x, y, 9 * tw, p * 1.4); ctx.fillStyle = OCHRE; ctx.fill();
+    ctx.beginPath(); star4(ctx, x, y, 4.2 * tw, p * 1.4); ctx.fillStyle = PAPER; ctx.fill();
+    ctx.restore();
+  },
+  // 绽放：直接用参考图里抠出来的六种烟花，每束一种
+  bloom(ctx, f, a, t) {
+    const style = FW_ORDER[f.i % FW_ORDER.length], im = FW[style], [ox, oy] = FW_ORIGIN[style];
+    const out = f.out ? Sky.clamp((performance.now() - f.out) / 600) : 0;
+    ctx.save(); ctx.translate(f.tx, f.ty);
+    if (a < 0.24) { const k = a / 0.24; ctx.globalAlpha = 1 - k; // 炸开的一瞬：一圈向外弹开的短笔触
+      for (let j = 0; j < 12; j++) { ctx.beginPath(); petal(ctx, (j / 12) * Math.PI * 2 + f.rnd[3], f.R * (0.08 + 0.5 * k), f.R * (0.26 + 0.85 * k), f.R * 0.032); ctx.fillStyle = j % 3 === 0 ? '#d8402b' : j % 2 ? OCHRE : PAPER; ctx.fill(); }
+      ctx.globalAlpha = 1; }
+    if (im.complete && im.naturalWidth) {
+      const s = 2 * f.R / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
+      const p = Sky.clamp(a / 0.36), e = 1 - Math.pow(1 - p, 3), sc = (0.25 + 0.75 * Sky.back(a / 0.42)) * (1 + 0.012 * Math.sin(t * 1.6 + f.i)) * (1 + 0.12 * out);
+      ctx.scale(sc, sc);
+      if (p < 1) { ctx.beginPath(); ctx.arc((ox - 0.5) * w, (oy - 0.5) * h, Math.hypot(w, h) * e + 2, 0, 7); ctx.clip(); }
+      ctx.globalAlpha = Math.min(1, a / 0.12) * (1 - out); ctx.drawImage(im, -w / 2, -h / 2, w, h);
+    }
+    ctx.restore();
+  },
+  card: (it, can, ink) => `<div class="c-top" style="background:${ink.css}">New Year Wishes</div><p class="c-msg">${can ? esc(it.msg) : 'A private wish for the owner'}</p>${can ? `<p class="c-from">${esc(it.name)}<b>${esc([...it.name][0])}</b></p>` : ''}`,
+  tick(o) {
+    set('cart', `${o.owner}’s New Year Sky`);
+    set('hdr', `<i>✦</i><b>${o.owner}’s New Year Sky</b><i>✦</i><p>New Year 2027 · <em>${o.n}</em> fireworks · <em>${o.opened || 0}</em> opened</p>`);
+    const tip = o.view !== 'owner' ? (o.mine ? `Your firework is in ${o.owner}’s collection` : `<em>${o.n}</em> friends left fireworks`) : o.after ? `Choose one · <em>${o.opened || 0}</em>/${o.n} opened` : `<em>${o.n}</em> received · Opens at midnight`;
+    if (o.guided) stageHeading();
+    function stageHeading() {
+      const title = o.after ? 'Midnight in Zhou’s sky' : o.mine ? 'Your wish is ready' : 'Your firework';
+      const detail = o.after ? (o.opened ? 'Opened' : 'January 1 · Beijing') : (o.mine ? 'Saved for this preview' : 'Before midnight');
+      set('depotHead', '<b>' + title + '</b><span>' + detail + '</span>');
+    }
+    if (!o.guided) set('depotHead', `<b>Firework collection</b><span>${tip}<button class="depot-all">All ›</button></span>`);
+    say(o);
+    if (!o.after) {
+      set('calHead', 'New Year in'); set('calNum', o.d); set('calUnit', 'days');
+      set('calTime', `${o.h}<small>h</small>${o.m}<small>m</small>${o.s}<small>s</small>`); set('calFoot', 'Beijing time');
+      set('slip', `<b>${o.n}</b> fireworks · Waiting for midnight`);
+    } else {
+      set('calHead', 'January'); set('calNum', '1'); set('calUnit', 'New Year · Friday'); set('calTime', '2027'); set('calFoot', 'A day for fireworks & wishes');
+      set('slip', `<b>${o.n}</b> fireworks · Tap to explore`);
+    }
+    if (o.guided) {
+      set('mainBtn', o.armed ? 'Hold to launch' : o.busy ? 'Launching…' : o.opened ? 'Read my wish again' : o.mine ? 'Preview midnight' : 'Write a wish');
+      document.getElementById('mainBtn').disabled = o.busy;
+      // Tell the presentation page which step the visitor is on (1 write, 2 midnight, 3 launch, 4 read)
+      const step = o.opened ? 4 : o.after ? 3 : o.mine ? 2 : 1;
+      if (window.parent !== window) window.parent.postMessage({ type: 'sky-step', step }, '*');
+      return;
+    }
+    set('mainBtn', o.view === 'owner' ? (o.armed ? 'Hold to ignite' : 'Invite friends') : o.mine ? 'Create my own sky' : 'Leave a firework');
+  },
+});
+</script>
+</body>
+</html>

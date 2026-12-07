@@ -1,0 +1,52 @@
+/* Keep the print aesthetic while giving English labels room to wrap. */
+.stage { --han: Georgia, 'Times New Roman', serif; --song: Georgia, 'Times New Roman', serif; }
+.cart { writing-mode: horizontal-tb; max-width: 125px; font-size: 20px; line-height: 1.15; letter-spacing: 0; padding: 12px 9px; }
+.cal-head, .cal-unit, .cal-foot, .btn, .depot-head b, .depot-head span,
+.nametag, .ds-head b, .ds-head button, .sheet h2 { letter-spacing: 0; text-indent: 0; }
+.cal-head { font-size: 12px; }
+.cal-unit { font-size: 12px; }
+.cal-foot { font-size: 9px; line-height: 1.25; padding-inline: 4px; }
+.depot-head { flex-wrap: wrap; gap: 2px; min-height: 38px; }
+.depot-head b { font-size: 14px; }
+.depot-head span { width: 100%; font-size: 11px; }
+.depot-head span em { font-size: 13px; }
+.btn { font-size: 17px; }
+.sheet h2 { font-size: 22px; }
+.c-msg { overflow-wrap: anywhere; }
+.nametag { font-size: 15px; }
+
+/* Reserve separate vertical space for the heading, tubes, and launch button. */
+.depot {
+  height: 184px;
+  display: grid;
+  grid-template-rows: 40px 76px 1fr;
+}
+.depot-head { align-content: start; min-height: 0; }
+.depot-row { height: 76px; min-height: 0; align-items: flex-start; }
+.depot-row .dp { min-height: 66px; justify-content: flex-start; }
+.depot-row .dp-name { flex: none; line-height: 16px; }
+.frame, .sprites { bottom: calc(196px + var(--sb)); }
+.say { bottom: calc(206px + var(--sb) + 142px * var(--k)); }
+
+/* Short viewports need a side column for hints, clear of the calendar. */
+@media (max-height: 740px) {
+  .say {
+    left: 24px;
+    right: auto;
+    top: calc(150px + var(--st));
+    bottom: auto;
+    width: min(176px, calc(100% - 184px));
+    max-width: none;
+    font-size: 12.5px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    transform-origin: 0 50%;
+  }
+  .say::after { display: none; }
+}
+
+.sheet { position:relative; gap:8px; }
+.sheet .sheet-close { position:absolute; top:8px; right:10px; width:36px; height:36px; border:0; background:transparent; color:var(--ink); font:24px Georgia,serif; }
+.sheet h2 { padding-inline:28px; }
+.sheet label small { color:#625747; font-weight:normal; }
+.guided .depot-row:empty::before { content:"Choose a tube when you write your wish."; letter-spacing:0; }
