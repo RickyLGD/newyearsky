@@ -17,6 +17,7 @@ Report only real problems that this change introduces or touches. Leave out styl
 
 - An inline `<script>` block or an `on…=` attribute added to `sky.html`. It will silently not run.
 - A new external origin, such as fonts, analytics or a CDN, that isn't added to the CSP.
+  The only analytics origin allowed is `https://us.i.posthog.com` (PostHog, via `track.js`). Anything else is a finding.
 - A loosened CSP: `'unsafe-inline'` or `'unsafe-eval'` in `script-src`, or `*`.
 
 ## Supabase SQL (when the change includes `.sql` files)
@@ -33,7 +34,7 @@ Report only real problems that this change introduces or touches. Leave out styl
 - Report dynamic SQL (`execute`) that builds a query from input without `format('%L' / '%I')`.
 - Report any change that disables RLS, adds a policy for `anon`, or lets anything read `nys.config`. That table holds the IP salt and the test key hash.
 
-## EdgeOne proxy (`edge-functions/api/rpc/[fn].js`, if present)
+## EdgeOne proxies (`edge-functions/api/rpc/[fn].js` and `edge-functions/api/ph.js`)
 
 The proxy must:
 
@@ -54,3 +55,10 @@ Report any workflow that:
 ## Ordinary bugs
 
 Also report bugs you are confident about and label them as bugs. Examples: a crash, an owner or a friend who can't finish their flow, a layout that breaks on a 375-pixel-wide phone, or something that would fail inside WeChat.
+- send `x-nys-proxy` and `x-nys-client-ip` only when both the `NYS_PROXY_SECRET` env value and `request.eo.clientIp` exist; never hard-code the secret.
+
+The analytics proxy (`ph.js`) must accept POST only, keep its body size limit, accept only events whose name starts with `nys_`, and forward only to PostHog's capture endpoint.
+
+## Analytics (`track.js`)
+
+Events may carry counts, flags, the sky id and the page language. Report any event that sends a greeting (`message`), a signer or owner name, an owner key or a friend key.

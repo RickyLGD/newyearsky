@@ -6,7 +6,7 @@
 <!-- 安全：只许跑本站自己的 .js 文件（页面里不能有内联脚本，也不能有 onclick= 这类属性），只许连本站和 Supabase。
      就算哪天有一句祝福没转义就塞进了页面，里面的脚本也不会跑，主人钥匙也发不到别的网站去。
      要加新的外部地址（字体、统计等），得先加到这里。 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://jwbvihmgraiqobyxievn.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://jwbvihmgraiqobyxievn.supabase.co https://us.i.posthog.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>跨年夜空</title>
 <meta name="description" content="来我的夜空放一支烟花、留一句元旦祝福。北京时间 2027 年元旦零点，一支一支点燃。">
@@ -243,6 +243,7 @@
 <script src="core.js"></script>
 <script src="motion.js"></script>
 <script src="config.js"></script>
+<script src="track.js"></script>
 <script src="mock.js"></script>
 <script src="i18n.js"></script>
 <script src="scene.js"></script>
