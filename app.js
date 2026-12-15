@@ -53,16 +53,34 @@
   if (!friendKey || friendKey.length < 32) { friendKey = randHex(24); store.set('friend', friendKey); }
 
   // ---------- 后台：只调用 5 个 nys_ 函数 ----------
+  // 两条路：先走自己域名上的转发（国内连得上），转发不存在或不通就直连 Supabase。走通的那条记在本次会话里，下次直接用。
+  const ROUTES = [CFG.api ? { via: 'proxy', url: (fn) => `${CFG.api}/${fn}` } : null, { via: 'direct', url: (fn) => `${CFG.url}/rest/v1/rpc/${fn}` }].filter(Boolean);
+  let route = Math.min(+(sess.get('route') || 0) || 0, ROUTES.length - 1);
+  const track = (ev, p) => { try { window.NYS_TRACK && NYS_TRACK.capture(ev, p); } catch (e) {} };
+  async function rpcOnce(i, fn, body, ms) {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const r = await fetch(ROUTES[i].url(fn), { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+      // 404/405：这条路不存在（比如转发还没部署）；5xx：转发或上游出错。这几种换另一条路再试
+      if (r.status === 404 || r.status === 405 || r.status >= 500) return { retry: true };
+      if (!r.ok) return { data: { error: 'network' } };
+      let j = null; try { j = await r.json(); } catch (e) { return { retry: true }; } // 回来的不是 JSON（比如静态站的 404 页）
+      return { data: j || { error: 'network' } };
+    } catch (e) { return { retry: true }; } finally { clearTimeout(timer); }
+  }
   async function rpc(fn, body) {
     if (MOCK) return window.NYS_MOCK.rpc(fn, body); // 假后台：一个请求都不发
     if (CFG.mock) return { error: 'network' }; // 开了 mock 但 mock.js 没加载：宁可报错也不连真库
-    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 12000);
-    try {
-      // 有 api（自己域名上的转发，见 edge-functions/）就走它；没有就直连 Supabase
-      const r = await fetch(CFG.api ? `${CFG.api}/${fn}` : `${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
-      if (!r.ok) return { error: 'network' };
-      return (await r.json()) || { error: 'network' };
-    } catch (e) { return { error: 'network' }; } finally { clearTimeout(timer); }
+    for (let k = 0; k < ROUTES.length; k++) {
+      const i = (route + k) % ROUTES.length;
+      const res = await rpcOnce(i, fn, body, k === 0 && ROUTES.length > 1 ? 7000 : 12000);
+      if (res.retry) continue;
+      if (i !== route) { route = i; sess.set('route', String(i)); }
+      if (window.NYS_TRACK) NYS_TRACK.set({ via: ROUTES[i].via });
+      return res.data;
+    }
+    track('rpc_failed', { fn });
+    return { error: 'network' };
   }
 
   // ---------- 状态 ----------
@@ -206,12 +224,14 @@
       }
       if (r.error) return r;
       if (d.name) store.set('signer', d.name); // 以后自己开夜空时，昵称框先填上这个署名
+      track('firework_sent', { sky_id: skyId, tube: d.ink, shape: d.shape, has_message: !!(d.msg && d.msg.trim()), signed: !!d.name, sky_count: r.count });
       return { item: toItem(r.mine, true), count: r.count };
     },
     // 记“已放”：先记在本机账本里（放过的筒永远是“已放”），再告诉服务器；失败了下次刷新时再补
     opened(it) {
       if (app.mode !== 'owner' || !it.id) return;
-      const s = ledger(); s.add(it.id); store.set('opened.' + skyId, JSON.stringify([...s]));
+      const s = ledger(); const first = !s.has(it.id); s.add(it.id); store.set('opened.' + skyId, JSON.stringify([...s]));
+      if (first) track('firework_opened', { sky_id: skyId, opened_n: s.size });
       rpc('nys_mark_opened', { p_id: skyId, p_owner_key: store.get('owner.' + skyId), p_firework: it.id });
     },
     main(st) {
@@ -254,7 +274,7 @@
     if (r.error === 'not_found') { sky.toast(t('notFound'), 3200); skyId = null; cleanUrl(); return landing(); }
     if (r.error) {
       // 第一次就没打开：别让按钮一直停在“正在打开”，换成“重新加载”
-      if (app.mode === 'loading' || app.mode === 'error') { app.mode = 'error'; sky.tick(); }
+      if (app.mode === 'loading' || app.mode === 'error') { if (app.mode === 'loading') track('load_failed', { sky_id: skyId, error: r.error, ms: Date.now() - t0 }); app.mode = 'error'; sky.tick(); }
       if (!quiet) sky.toast(t('err_network'), 3200);
       return;
     }
@@ -274,6 +294,10 @@
       (r.items || []).forEach((f) => { if (L.has(f.id) && !f.opened) rpc('nys_mark_opened', { p_id: skyId, p_owner_key: ownerKey, p_firework: f.id }); });
     }
     sky.load({ view: app.mode === 'owner' ? 'owner' : 'friend', owner: r.owner_name, count: r.count, after: r.unlocked, items });
+    if (firstLoad) {
+      if (window.NYS_TRACK) NYS_TRACK.set({ sky_id: skyId, role: app.mode });
+      track('sky_view', { role: app.mode, unlocked: !!r.unlocked, count: r.count || 0, already_sent: !!r.mine, load_ms: t1 - t0, just_made: justMade });
+    }
     if (window.SkyMotion && SkyMotion.setLively) SkyMotion.setLively(app.mode === 'friend' && r.unlocked);
     if (firstLoad) stampCart(); // 打开链接：数据到了，题签像开好夜空时那样盖章落下
     if (r.unlocked && !store.get('cheer.' + skyId)) {
@@ -286,6 +310,7 @@
   // 零点仪式。full：陪着数到零点的人——撕页、朱红大印章、年兽跳、孔明灯、流星；late：零点后才第一次打开——只有灯、跳和一句“元旦快乐”
   // 不放烟花（烟花一次只放一支、只放朋友的）
   function celebrate(kind) {
+    track('celebrate', { kind, role: app.mode, count: app.data ? app.data.count : null });
     const full = kind === 'full', still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (full) {
       const cal = document.querySelector('.cal:not(.cal-tear)');
@@ -337,6 +362,8 @@
   }
   function landing() {
     app.mode = 'landing'; app.unlockAt = DEFAULT_UNLOCK; app.isTest = false; document.title = t('docTitle');
+    if (window.NYS_TRACK) NYS_TRACK.set({ role: 'none', sky_id: null });
+    track('landing_view', { has_own_sky: !!store.get('mine') });
     sky.load({ view: 'owner', owner: '', count: 0, after: false, items: [] });
     devBar(); mockDev();
   }
@@ -388,7 +415,7 @@
   // focus：只有用户亲手点了按钮才自动聚焦（微信里没有点击也弹不出键盘，聚焦只会引起滚动）；preventScroll 防止面板上升途中把舞台滚走
   function openCreate(focus) {
     const nm = $('ownerName'); if (!nm.value) nm.value = store.get('signer') || ''; // 放过烟花的朋友：署名先填进来
-    $('createWrap').hidden = false; if (focus) setTimeout(() => nm.focus({ preventScroll: true }), 380);
+    $('createWrap').hidden = false; track('create_open'); if (focus) setTimeout(() => nm.focus({ preventScroll: true }), 380);
   }
   let creating = false;
   $('createBtn').addEventListener('click', async () => {
@@ -397,8 +424,10 @@
     if (creating) return; creating = true; $('createBtn').querySelector('span').textContent = t('creating');
     const r = await rpc('nys_create_sky', { p_name: name, p_lang: lang, p_dev: devKey });
     creating = false; $('createBtn').querySelector('span').textContent = t('createGo');
+    if (r.error) track('create_failed', { error: r.error });
     if (r.error) return /^(too_long|blocked|name_required)$/.test(r.error) ? fieldErr($('ownerName'), $('nameErr'), t('err_' + r.error)) : sky.toast(t('err_' + r.error), 3200);
     skyId = r.id; store.set('owner.' + r.id, r.owner_key); store.set('mine', r.id); cleanUrl();
+    track('sky_created', { sky_id: r.id, name_len: [...name].length });
     $('createWrap').hidden = true; document.getElementById('toast').hidden = true; justMade = true; await refresh(); openShare();
   });
   let justMade = false;
@@ -406,7 +435,7 @@
   function openShare() {
     $('shareLink').value = skyUrl(skyId);
     $('shareGoTxt').textContent = t(isWeChat ? 'shareGoWx' : 'shareGo');
-    $('shareWrap').hidden = false;
+    $('shareWrap').hidden = false; track('share_open', { sky_id: skyId, just_made: justMade });
     if (justMade) { justMade = false; stampCart(); }
   }
   // 开好夜空：题签像盖章一样落下来一下
@@ -430,9 +459,10 @@
     if (ok) { copied(btn, msg); return true; }
     return false;
   }
-  $('copyShare').addEventListener('click', async () => { if (!(await copyText($('shareLink').value, $('copyShare')))) { $('shareLink').select(); sky.toast(t('copyFail'), 3200); } });
+  $('copyShare').addEventListener('click', async () => { track('share_click', { sky_id: skyId, method: 'copy_link' }); if (!(await copyText($('shareLink').value, $('copyShare')))) { $('shareLink').select(); sky.toast(t('copyFail'), 3200); } });
   $('shareLink').addEventListener('click', (e) => e.target.select());
   $('shareBtn').addEventListener('click', async () => {
+    track('share_click', { sky_id: skyId, method: isWeChat ? 'wechat_guide' : navigator.share ? 'native_share' : 'copy_fallback' });
     if (isWeChat) { $('wxGuide').hidden = false; return; } // 微信里网页没法直接发卡片：指给他看右上角的「···」
     if (navigator.share) { try { await navigator.share({ title: document.title, text: t('shareText'), url: $('shareLink').value }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     if (!(await copyText($('shareLink').value, $('copyShare')))) { $('shareLink').select(); sky.toast(t('copyFail'), 3200); }
@@ -452,7 +482,7 @@
     else document.title = t(app.mode === 'loading' || app.mode === 'error' ? 'docTitleLoading' : 'docTitle'); // 打开别人的链接还没拿到名字时，别写“我的”
     sayKey = ''; sky.relabel(); devBar(); mockDev();
   }
-  $('langBtn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; store.set('lang', lang); applyLang(); });
+  $('langBtn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; store.set('lang', lang); applyLang(); track('lang_switch', { to: lang }); });
 
   // ---------- 测试开关（只在 ?dev=测试钥匙 时出现，正式版 allowDev=false 就整个没有）----------
   function devBar() {

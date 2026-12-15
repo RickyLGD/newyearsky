@@ -209,6 +209,8 @@
   </div>
 </footer>
 
+<script src="config.js"></script>
+<script src="track.js"></script>
 <script>
   // English / Chinese toggle, remembered for this visitor
   const langBtn = document.getElementById('lang');
@@ -239,6 +241,14 @@
   }
   tick(); setInterval(tick, 1000);
   langBtn.addEventListener('click', tick);
+
+  // 数据统计：首页被看了几次、哪个按钮被点了（只记动作，不记内容）
+  if (window.NYS_TRACK) {
+    NYS_TRACK.capture('home_view', { page_lang: document.body.classList.contains('en') ? 'en' : 'zh' });
+    document.querySelectorAll('a[href="sky.html"], a[href="demo/"], a[href="demo/en/"]').forEach((a, i) =>
+      a.addEventListener('click', () => NYS_TRACK.capture('home_cta', { target: a.getAttribute('href'), position: a.id || a.className || String(i) })));
+    langBtn.addEventListener('click', () => NYS_TRACK.capture('lang_switch', { to: document.body.classList.contains('en') ? 'en' : 'zh', page: 'home' }));
+  }
 
   // Start the auto-playing story inside the phone
   const live = document.getElementById('live');
