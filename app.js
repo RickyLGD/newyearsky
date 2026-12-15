@@ -247,6 +247,7 @@
       }
       if (st.items.some((x) => x.mine && x.landing)) return false; // 筒还在往仓库里飞
       if (st.items.some((x) => x.mine)) { goMySky(); return false; }
+      track('firework_panel_open', { sky_id: skyId }); // 朋友点了“给 TA 放一支”：和 firework_sent 相比，就是朋友这一步的转化率
       return true; // 朋友还没放：打开放烟花面板
     },
     // 本机到零点：先在本机庆祝（不等后台），再错峰去问后台要解封的数据——先随机等 0–1.5 秒，之后每 3–5 秒问一次，别整齐地打服务器
