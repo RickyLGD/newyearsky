@@ -167,7 +167,7 @@ window.WB = {
   },
   // 绽放：直接用参考图里抠出来的六种烟花，每束一种
   bloom(ctx, f, a, t) {
-    const style = FW_BY_SHAPE[f.shape] ? FW_BY_SHAPE[f.shape][f.i % 2] : FW_ORDER[f.i % FW_ORDER.length], im = FW[style], [ox, oy] = FW_ORIGIN[style];
+    const style = f.item?.bloom || (FW_BY_SHAPE[f.shape] ? FW_BY_SHAPE[f.shape][f.i % 2] : FW_ORDER[f.i % FW_ORDER.length]), im = FW[style], [ox, oy] = FW_ORIGIN[style];
     const out = f.out ? Sky.clamp((performance.now() - f.out) / 600) : 0;
     const sag = Math.max(0, a - 1.3); // 满开 1.3 秒后：整朵往下坠一点、淡一点，像火星开始落
     ctx.save(); ctx.translate(f.tx, f.ty + Math.min(16, sag * 11));

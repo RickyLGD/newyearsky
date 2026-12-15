@@ -175,7 +175,7 @@
         <h2 data-t="sheetTitle">${t('sheetTitle')}</h2>
         <div class="row"><label data-t="inkLabel">${t('inkLabel')}</label><div class="inks" id="inks"></div></div>
         <div class="row"><label data-t="shapeLabel">${t('shapeLabel')}</label><div class="shapes" id="shapes"></div></div>
-        <div class="quick" id="quick"></div>
+        <button type="button" id="sgReset" data-t="backSigns"></button><div class="quick" id="quick"></div>
         <div class="msg-box"><textarea id="msg" maxlength="60" rows="3" data-tp="msgPh" placeholder="${t('msgPh')}"></textarea><span class="msg-count" id="msgCount">0/60</span></div>
         <p class="field-err" id="msgErr" hidden></p>
         <input id="sign" maxlength="12" data-tp="signPh" placeholder="${t('signPh')}">
@@ -499,24 +499,25 @@
       fuse.classList.remove('burning'); fuse.style.setProperty('--p', 0); fuse.querySelector('span').textContent = t('putIn');
     }
     let sending = false;
-    async function holdDone() {
+    async function holdDone(ready,origin) {
       if (!holding) return; holdEnd();
       if (sending) return;
-      const draft = { name: $('#sign').value.trim(), msg: $('#msg').value.trim(), ink: pick.ink, shape: pick.shape };
-      saveDraft();
+      const draft = ready || { name: $('#sign').value.trim(), msg: $('#msg').value.trim(), ink: pick.ink, shape: pick.shape };
+      if (!ready) saveDraft();
       sending = true; fuse.disabled = true; fuse.querySelector('span').textContent = t('sending');
       const slowT = setTimeout(() => (fuse.querySelector('span').textContent = t('sendingSlow')), 3000); // 网慢：3 秒后告诉他还在放，不是卡住了
       let res; try { res = await T.add(draft); } catch (e) { res = { error: 'network' }; }
       clearTimeout(slowT); sending = false; fuse.disabled = false; fuse.querySelector('span').textContent = t('putIn');
       if (!res || res.error) {
         const er = (res && res.error) || 'network';
+        if (ready) return t(er === "network" ? "err_network_kept" : "err_"+er);
         if (/^(message_required|too_long|blocked)$/.test(er)) return msgErr(t('err_' + er));
         return toast(t(er === 'network' ? 'err_network_kept' : 'err_' + er), 3600);
       }
       buzz([40, 30, 60]);
       if (T.draft) T.draft.set(null);
       const count = res.count != null ? res.count : st.count + 1; // 落地以后才算进“已有 N 位朋友”，飞的时候标题不跳
-      const from = (() => { const im = $('#inks .ink-sw.on img'); return im ? im.getBoundingClientRect() : null; })(); // 先记下面板里那支筒的位置
+      const from = origin || (() => { const im = $('#inks .ink-sw.on img'); return im ? im.getBoundingClientRect() : null; })(); // 先记下面板里那支筒的位置
       $('#sheetWrap').hidden = true; $('#msg').value = ''; $('#sign').value = ''; countMsg(); stage.querySelectorAll('#quick button').forEach((x) => x.classList.remove('on'));
       // landing：筒还在飞，先不算“已经放了”（按钮、标题、“我的”都等落地以后再变）
       addItem(Object.assign({ mine: true, landing: 1 }, res.item));
@@ -604,6 +605,18 @@
       renderTubes(); tick();
     }
     open();
-    return { st, load, relabel, toast, tick, audio, openSheet, openFinale, fire, closeSheet: () => ($('#sheetWrap').hidden = true) };
+    function sendSign(draft,origin) {
+      holding=true;
+      return holdDone(draft,origin);
+    }
+    function customize(draft) {
+      if(draft){
+        Object.assign(pick,{ink:draft.ink,shape:draft.shape});
+        $('#msg').value=draft.msg;
+        saveDraft();
+      }
+      openSheet();
+    }
+    return { sendSign, customize, st, load, relabel, toast, tick, audio, openSheet, openFinale, fire, closeSheet: () => ($('#sheetWrap').hidden = true) };
   };
 })();

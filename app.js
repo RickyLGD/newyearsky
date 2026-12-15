@@ -87,7 +87,13 @@
   // sawCount：这台设备在主人/朋友视角下陪着数过倒数（零点前至少跳过一次），零点才演完整版；cheerUntil：大印章盖着时年兽只跳不说
   const app = { mode: skyId ? 'loading' : 'landing', data: null, offset: 0, rtt: Infinity, unlockAt: DEFAULT_UNLOCK, isTest: false, sawCount: false, zeroAt: 0, cheerUntil: 0 };
   const nowMs = () => Date.now() + app.offset;
-  const toItem = (f, mine) => ({ id: f.id, ink: f.tube, shape: f.shape || 'ju', name: f.signer || t('aFriend'), msg: f.message || '', opened: !!f.opened, mine: !!mine, anon: !f.signer });
+  const toItem = (f, mine) => {
+    const a=SkySigns.read(f.message || '');
+    const motif=a[1]??a[0];
+    const sealed=a.length && ['zh','en'].some(l=>SkySigns.phrase(a,l)+' ✦'===f.message);
+    if(sealed)
+      f={...f,message:f.message.slice(0,-2),tube:(a[2]??a[0])%5,shape:SkySigns.shapes[motif]};
+    return {bloom:SkySigns.shapes[motif]===f.shape?SkySigns.images[motif]:null, id: f.id, ink: f.tube, shape: f.shape || 'ju', name: f.signer || t('aFriend'), msg: f.message || '', opened: !!f.opened, mine: !!mine, anon: !f.signer }; };
 
   // ---------- 年兽的话 ----------
   let sayBump = 0, sayKey = '', sayList = '', sayT0 = Date.now(), sayOver = null;
@@ -167,11 +173,15 @@
     // 全放完的收尾卡：写满署名的“全家福”，和祝福卡同一张纸、同一个位置
     finale(items) {
       // 同名的朋友合并成一个签：“学姐 ×2”（按第一次出现的先后）
+      const summary=SkySigns.results(items);
+      const heads=lang==='zh'?['朋友眼中的我','收到的心愿','明年的约定']:['How they see me','Wishes','Plans'];
+      const report=summary.categories.map((g,k)=>g.length?`<section><b>${heads[k]}</b><p>${g.map(v=>v.name+' × '+v.n).join(' · ')}</p></section>`:'').join('');
       const seen = new Map(); items.forEach((x) => { if (!x.anon) seen.set(x.name, (seen.get(x.name) || 0) + 1); });
       const named = [...seen], anon = items.filter((x) => x.anon).length, show = named.slice(0, 40);
       const me = app.data ? app.data.owner_name : '';
       return `<div class="c-top" style="background:var(--ochre)">${esc(t('finaleTop'))}</div>`
         + `<p class="f-big">${t('finaleBig', { n: items.length })}</p>`
+        + `<div class="sg-report">${report}<button class="pill" id="sgReport">${lang==='zh'?'生成纪念年画':'Make a keepsake'}</button></div>`
         + `<p class="f-names">${show.map(([n, c]) => `<span>${esc(n)}${c > 1 ? `<i>×${c}</i>` : ''}</span>`).join('')}`
         + (named.length > 40 ? `<span>${esc(t('finaleMore', { n: named.length - 40 }))}</span>` : '')
         + (anon ? `<span class="f-anon">${esc(t('finaleAnon', { n: anon }))}</span>` : '') + `</p>`
@@ -214,7 +224,13 @@
       const mb = document.getElementById('mainBtn'); mb.classList.toggle('is-wait', loading || unsealing || (owner && !!o.busy)); mb.classList.toggle('is-hold', owner && !!o.armed);
     },
     async add(d) {
-      const body = { p_id: skyId, p_friend_key: friendKey, p_tube: d.ink, p_shape: d.shape, p_message: d.msg, p_signer: d.name };
+      // The locked API exposes tube and shape. For generated messages, use independent
+      // wrapping until the words are unlocked. Manual designs retain their own artwork.
+      const answers=SkySigns.read(d.msg);
+      const wrapped=answers.length && (d.generated ||
+        (d.shape===SkySigns.shapes[answers[1]??answers[0]] && d.ink===(answers[2]??answers[0])%5 &&
+        ['zh','en'].some(l=>SkySigns.phrase(answers,l)===d.msg)));
+      const body = { p_id: skyId, p_friend_key: friendKey, p_tube: wrapped?Math.floor(Math.random()*5):d.ink, p_shape: wrapped?['ju','xin','xing'][Math.floor(Math.random()*3)]:d.shape, p_message: wrapped?d.msg+" ✦":d.msg, p_signer: d.name };
       let r = await rpc('nys_add_firework', body);
       if (r.error === 'network') { // 网断了：等一下自动再试一次
         await new Promise((ok) => setTimeout(ok, 1200));
@@ -223,8 +239,9 @@
         if (r.error === 'already_sent') { const g = await rpc('nys_get_sky', { p_id: skyId, p_owner_key: null, p_friend_key: friendKey }); if (g.mine) return { item: toItem(g.mine, true), count: g.count }; }
       }
       if (r.error) return r;
+      store.set('answers.'+skyId,'');
       if (d.name) store.set('signer', d.name); // 以后自己开夜空时，昵称框先填上这个署名
-      track('firework_sent', { sky_id: skyId, tube: d.ink, shape: d.shape, has_message: !!(d.msg && d.msg.trim()), signed: !!d.name, sky_count: r.count });
+      track('firework_sent', { sky_id: skyId, ...(answers.length ? {} : {tube:d.ink,shape:d.shape}), has_message: !!(d.msg && d.msg.trim()), signed: !!d.name, sky_count: r.count });
       return { item: toItem(r.mine, true), count: r.count };
     },
     // 记“已放”：先记在本机账本里（放过的筒永远是“已放”），再告诉服务器；失败了下次刷新时再补
@@ -248,7 +265,7 @@
       if (st.items.some((x) => x.mine && x.landing)) return false; // 筒还在往仓库里飞
       if (st.items.some((x) => x.mine)) { goMySky(); return false; }
       track('firework_panel_open', { sky_id: skyId }); // 朋友点了“给 TA 放一支”：和 firework_sent 相比，就是朋友这一步的转化率
-      return true; // 朋友还没放：打开放烟花面板
+      openSigns(); return false;
     },
     // 本机到零点：先在本机庆祝（不等后台），再错峰去问后台要解封的数据——先随机等 0–1.5 秒，之后每 3–5 秒问一次，别整齐地打服务器
     zero() {
@@ -300,6 +317,8 @@
       track('sky_view', { role: app.mode, unlocked: !!r.unlocked, count: r.count || 0, already_sent: !!r.mine, load_ms: t1 - t0, just_made: justMade });
     }
     if (window.SkyMotion && SkyMotion.setLively) SkyMotion.setLively(app.mode === 'friend' && r.unlocked);
+    if (firstLoad && app.mode==='friend' && !r.mine) openSigns();
+    if(firstLoad && app.mode==='owner' && qs.has('reply') && !justMade)openShare();
     if (firstLoad) stampCart(); // 打开链接：数据到了，题签像开好夜空时那样盖章落下
     if (r.unlocked && !store.get('cheer.' + skyId)) {
       store.set('cheer.' + skyId, '1');
@@ -361,6 +380,17 @@
       a.onfinish = a.oncancel = () => s.remove();
     }, 2780);
   }
+  function openSigns(){
+    if($('signs') || !app.data) return;
+    if(T.draft.get()?.msg){sky.openSheet();return;}
+    let initial=[];
+    try{initial=JSON.parse(store.get('answers.'+skyId)||'[]')}catch{}
+    if(!Array.isArray(initial)||initial.length>3||initial.some(i=>!Number.isInteger(i)||i<0||i>5))initial=[];
+    track('sign_open');
+    SkySigns.mount({owner:app.data.owner_name,track,initial,after:app.data.unlocked,
+      save:a=>store.set('answers.'+skyId,JSON.stringify(a)),
+      submit:sky.sendSign,manual:sky.customize,close:()=>$('mainBtn').focus({preventScroll:true})});
+  }
   function landing() {
     app.mode = 'landing'; app.unlockAt = DEFAULT_UNLOCK; app.isTest = false; document.title = t('docTitle');
     if (window.NYS_TRACK) NYS_TRACK.set({ role: 'none', sky_id: null });
@@ -371,7 +401,9 @@
   function goMySky() {
     const mine = store.get('mine');
     // 自己还没有夜空：回首页并直接弹出“开一片跨年夜空”，少点一下
-    location.href = mine && store.get('owner.' + mine) ? skyUrl(mine) : baseUrl() + '?new=1' + (lang === 'en' ? '&lang=en' : '');
+    track('return_invite_start');
+    sess.set('returnTo',app.data.owner_name);
+    location.href = mine && store.get('owner.' + mine) ? skyUrl(mine)+'&reply=1' : baseUrl() + '?new=1&reply=1' + (lang === 'en' ? '&lang=en' : '');
   }
 
   // ---------- 开夜空、邀请：和放烟花同一种纸面板 ----------
@@ -389,6 +421,7 @@
       <button class="sheet-close" type="button" data-close data-ta="close">×</button>
       <h2 data-t="shareTitle"></h2>
       <p class="sheet-note" data-t="shareNote"></p>
+      <button class="pill" id="sgInvite" data-t="poster"></button>
       <button class="fuse" id="shareBtn"><i></i><span id="shareGoTxt"></span></button>
       <button class="mini-link" id="copyMini" type="button" data-t="copyLink"></button>
       <div class="linkbox"><input id="shareLink" readonly data-ta="inviteLink"><button class="pill" id="copyShare" type="button" data-t="copyLink"></button></div>
@@ -403,6 +436,13 @@
     <div class="dev-bar" id="devBar" hidden></div>
     <div class="mock-dev" id="mockDev" hidden></div>`);
   const $ = (id) => document.getElementById(id);
+  $('sgReset').onclick=()=>{
+    if($('fuse').disabled)return;
+    if($('msg').value.trim() && !confirm(lang==='zh'?'放弃当前留言，回到选烟花？':'Discard the draft and return to the choices?'))return;
+    T.draft.set(null);
+    $('msg').value=$('sign').value='';
+    sky.closeSheet(); openSigns();
+  };
   const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
   ['createWrap', 'shareWrap'].forEach((id) => $(id).addEventListener('click', (e) => { if (e.target.id === id || e.target.closest('[data-close]')) $(id).hidden = true; }));
   $('ownerName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('createBtn').click(); } });
@@ -434,7 +474,21 @@
   });
   let justMade = false;
 
+  $('sgInvite').onclick=()=>{
+    if(app.mode!=='owner')return;
+
+    skyPrint({owner:app.data.owner_name,url:skyUrl(skyId)});
+  };
+  $('cardBody').addEventListener('click',e=>{
+    if(e.target.id!=='sgReport'||app.mode!=='owner'||!app.data.unlocked)return;
+
+    skyPrint({owner:app.data.owner_name,results:SkySigns.results(sky.st.items.filter(x=>x.opened))});
+  });
   function openShare() {
+    const to=qs.has('reply')?sess.get('returnTo'):null;
+    if(to)sess.set('returnTo','');
+    $('shareWrap').querySelector('h2').textContent=to?(lang==='zh'?'邀请 '+to+' 回赠':'Invite '+to+' back'):t('shareTitle');
+    $('shareWrap').querySelector('.sheet-note').textContent=to?(lang==='zh'?'把自己的链接私发给对方。不会自动通知，对方会看到你的夜空昵称。':'Send your link privately. They will see your sky name. No automatic messages.'):t('shareNote');
     $('shareLink').value = skyUrl(skyId);
     $('shareGoTxt').textContent = t(isWeChat ? 'shareGoWx' : 'shareGo');
     $('shareWrap').classList.toggle('in-wx', isWeChat); // 微信里不露长网址：主按钮指向右上角，复制链接退成一行小字
