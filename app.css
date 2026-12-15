@@ -258,3 +258,8 @@ html[lang="en"] .card-wrap.finale { padding-bottom: calc(196px + var(--sb)); } /
   .card-wrap.finale .f-names { margin-bottom: 10px; }
 }
 .owner-note { margin: 2px 0 0; padding-top: 10px; border-top: 1.5px solid rgba(29, 26, 23, .25); font: 400 13px/1.6 var(--song); color: #6b6257; text-align: center; }
+
+/* 分享面板：微信里不露长网址，复制链接退成主按钮下面的一行小字；微信外不显示这行（下面有链接框） */
+.mini-link { display: none; margin: 6px auto 0; min-height: 44px; padding: 0 16px; border: 0; background: none; color: #8a6d4e; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.in-wx .mini-link { display: block; }
+.in-wx .linkbox { display: none; }

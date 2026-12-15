@@ -390,6 +390,7 @@
       <h2 data-t="shareTitle"></h2>
       <p class="sheet-note" data-t="shareNote"></p>
       <button class="fuse" id="shareBtn"><i></i><span id="shareGoTxt"></span></button>
+      <button class="mini-link" id="copyMini" type="button" data-t="copyLink"></button>
       <div class="linkbox"><input id="shareLink" readonly data-ta="inviteLink"><button class="pill" id="copyShare" type="button" data-t="copyLink"></button></div>
       <p class="owner-note" data-t="ownerKeyNote"></p>
     </div></div>
@@ -436,6 +437,7 @@
   function openShare() {
     $('shareLink').value = skyUrl(skyId);
     $('shareGoTxt').textContent = t(isWeChat ? 'shareGoWx' : 'shareGo');
+    $('shareWrap').classList.toggle('in-wx', isWeChat); // 微信里不露长网址：主按钮指向右上角，复制链接退成一行小字
     $('shareWrap').hidden = false; track('share_open', { sky_id: skyId, just_made: justMade });
     if (justMade) { justMade = false; stampCart(); }
   }
@@ -462,6 +464,7 @@
   }
   $('copyShare').addEventListener('click', async () => { track('share_click', { sky_id: skyId, method: 'copy_link' }); if (!(await copyText($('shareLink').value, $('copyShare')))) { $('shareLink').select(); sky.toast(t('copyFail'), 3200); } });
   $('shareLink').addEventListener('click', (e) => e.target.select());
+  $('copyMini').addEventListener('click', async () => { track('share_click', { sky_id: skyId, method: 'copy_link_wx' }); if (!(await copyText($('shareLink').value, $('copyMini')))) sky.toast(t('copyFail'), 3200); });
   $('shareBtn').addEventListener('click', async () => {
     track('share_click', { sky_id: skyId, method: isWeChat ? 'wechat_guide' : navigator.share ? 'native_share' : 'copy_fallback' });
     if (isWeChat) { $('wxGuide').hidden = false; return; } // 微信里网页没法直接发卡片：指给他看右上角的「···」

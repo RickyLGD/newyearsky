@@ -2,6 +2,18 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<script>
+  // 手机（尤其是微信里）打开首页：直接进夜空本身，不看宣传页。电脑上仍是宣传页（作品集用）；加 ?home=1 可强制看宣传页。
+  (function () {
+    var ua = navigator.userAgent || '', q = location.search;
+    if (!/MicroMessenger|Mobi|Android|iPhone|iPad/i.test(ua) || /[?&]home=1/.test(q)) return;
+    if (!/[?&](from|utm_source)=/.test(q)) {
+      var ref = ''; try { ref = document.referrer ? new URL(document.referrer).host : ''; } catch (e) {}
+      if (ref && ref !== location.host) q += (q ? '&' : '?') + 'from=' + encodeURIComponent(ref);
+    }
+    location.replace('sky.html' + q + location.hash);
+  })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>我的跨年夜空 · My New Year Sky</title>
 <meta name="description" content="朋友把新年祝福藏进烟花，北京时间元旦零点，你亲手一支支点燃。不用下载，不用注册，微信里就能玩。">
