@@ -32,3 +32,29 @@ for (const lang of ['zh','en']) {
 assert.equal(s.unseal({message:null,shape:'ju',tube:4}).bloom,null);
 assert.equal(s.unseal({message:'祝你开心 ✧',shape:'ju',tube:4}).message,'祝你开心 ✧');
 assert.equal(s.unseal({message:'我眼中的你是「定心丸」。愿你逢考必过！明年一起打场球吧。 ✧',tube:0,shape:'xin'}).bloom,'yuan');
+// V5 has a new set of phrases. Preserve exact labels and images for archived letters.
+for (const lang of ['zh','en']) {
+  document.documentElement.lang=lang;
+  const unique=new Set();
+  for(let i=0;i<6;i++)for(let j=0;j<6;j++)for(let k=0;k<6;k++){
+    const a=[i,j,k];
+    const current=s.phrase(a,lang);
+    unique.add(current);
+    const visual=s.keepsake(current);
+    assert.ok(visual.includes('background-position:'+ (k%3*50)+'% '+(k<3?0:100)+'%'));
+    assert.equal(s.keepsake(current+' A note'),'');
+    for(const n of [1,2,3]){
+      const old=s.phrase(a.slice(0,n),lang,true);
+      assert.deepEqual(s.read(old),a.slice(0,n));
+      const unpacked=s.unseal({message:old+(n===3?' ✧':' ✦'),shape:'xin',tube:0});
+      assert.equal(unpacked.message,old);
+      assert.equal(unpacked.bloom,s.images[n===1?i:j]);
+      assert.equal(s.keepsake(old),'');
+    }
+  }
+  assert.equal(unique.size,216);
+  console.log(lang,unique.size,'unique illustrated promises and legacy compatibility passed');
+}
+document.documentElement.lang='zh';
+const mix=s.results([{msg:s.phrase([5,3,4],'zh',true)},{msg:s.phrase([5,3,4],'zh')}]);
+assert.deepEqual(mix.categories[2].map(x=>x.name),['去唱歌','听场演出']);

@@ -71,7 +71,9 @@ function fitScene() {
   });
   // Keep the moon visible above the rooftops as the question tray changes height.
   const shift=Math.max(0,Math.round(652-fr.height*366/fr.width+92-172));
-  document.getElementById('frame').style.setProperty('--sky-offset',shift+'px');
+  const frame=document.getElementById('frame');
+  frame.style.setProperty('--sky-offset',shift+'px');
+  frame.style.setProperty('--moon-slide',Math.round(652-fr.height*366/fr.width-107)+'px');
   document.getElementById('stage').classList.toggle('tight-sky',fr.height/fr.width < 1.02);
   document.getElementById('stage').style.setProperty('--k', (fr.width / 366).toFixed(3));
 }

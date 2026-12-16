@@ -164,13 +164,18 @@
     slot: (i) => (i < 8 ? { x: 22 + i * 27, y: 618, s: 1.12, z: 1 } : { x: 35 + (i - 8) * 27, y: 613, s: 0.9, z: 0 }),
     tube: (it, i) => TUBE(it, i), fuse: (p) => FUSE(p),
     rocket: WB.rocket, bloom: WB.bloom,
-    card: (it, can, ink) => `<div class="c-top" style="background:${ink.css}">${esc(t('cardTop'))}</div><p class="c-msg">${can ? esc(it.msg) : esc(t('cardSecret'))}</p>${can ? `<p class="c-from">${esc(it.name)}<b>${esc(it.anon ? '贺' : [...it.name][0] || '贺')}</b></p>` : ''}`
-      + (app.mode === 'friend' && it.mine ? `<p class="c-note">${esc(t('cardMineNote', { owner: app.data ? app.data.owner_name : '' }))}</p>` : ''),
+    card(it, can, ink) {
+      const scene=can?SkySigns.keepsake(it.msg):'';
+      const message=can?esc(it.msg):esc(t('cardSecret'));
+      const lines=scene?message.replace(/([。！])(?=.)/g,'$1<br>'):message;
+      return `<div class="c-top" style="background:${ink.css}">${esc(t('cardTop'))}</div>${scene}<p class="c-msg">${lines}</p>${can ? `<p class="c-from">${esc(it.name)}<b>${esc(it.anon ? '贺' : [...it.name][0] || '贺')}</b></p>` : ''}`
+      + (app.mode === 'friend' && it.mine ? `<p class="c-note">${esc(t('cardMineNote', { owner: app.data ? app.data.owner_name : '' }))}</p>` : '');
+    },
     // 全放完的收尾卡：写满署名的“全家福”，和祝福卡同一张纸、同一个位置
     finale(items) {
       // 同名的朋友合并成一个签：“学姐 ×2”（按第一次出现的先后）
       const summary=SkySigns.results(items);
-      const heads=lang==='zh'?['朋友眼中的我','收到的心愿','明年的约定']:['How they see me','Wishes','Plans'];
+      const heads=lang==='zh'?['朋友眼中的我','收到的心愿','下次的约定']:['How they see me','Wishes','Plans'];
       const report=summary.categories.map((g,k)=>g.length?`<section><b>${heads[k]}</b><p>${g.map(v=>v.name+' × '+v.n).join(' · ')}</p></section>`:'').join('');
       const seen = new Map(); items.forEach((x) => { if (!x.anon) seen.set(x.name, (seen.get(x.name) || 0) + 1); });
       const named = [...seen], anon = items.filter((x) => x.anon).length, show = named.slice(0, 40);

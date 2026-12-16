@@ -1,6 +1,6 @@
 /* The chosen sentences are the message. No new server fields, hidden IDs or personal telemetry. */
 window.SkySigns = (() => {
-  const copy = {
+  const archive = {
     zh: [
       ['小太阳','开心果','定心丸','灵感王','行动派','慢热派'],
       ['好运连连','梦想成真','天天开心','身体健康','逢考必过','钱包鼓鼓'],
@@ -12,35 +12,82 @@ window.SkySigns = (() => {
       ['Eat out','Travel','Take photos','Play ball','See a show','Stay up']
     ]
   };
+  const copy = {
+    zh: [
+      ['小太阳','开心果','定心丸','灵感王','行动派','松弛派'],
+      archive.zh[1],
+      ['涮火锅','自驾兜风','拍张合照','打场球','去唱歌','聊到天亮']
+    ],
+    en: [
+      ['Sunshine','Comic relief','My anchor','Idea machine','Go-getter','Easygoing'],
+      archive.en[1],
+      ['Hot pot','Road trip','Take photos','Play ball','Karaoke','Stay up']
+    ]
+  };
+  const portraits=[
+    '有你在，阴天也能晒到太阳。',
+    '每次笑到肚子疼，都有你在。',
+    '有你在，我就特别安心。',
+    '你的那些鬼点子，我都想试试。',
+    '你总能把「改天」变成今天。',
+    '跟你一起发呆，也很舒服。'
+  ];
   const images=['xingguang','mei','huan','caihong','yuan','liu'];
   const tubes=['jing','mei','yun','zhu','lian'];
   const shapes=['xing','ju','xing','xin','ju','xin'];
   const en=()=>document.documentElement.lang==='en';
   const tr=(z,e)=>en()?e:z;
-  function phrase(a,lang){
-    const list=copy[lang], [i,j,k]=a;
+  function phrase(a,lang,old=false){
+    const list=(old?archive:copy)[lang], [i,j,k]=a;
     if(i==null)return '';
+    if(!old&&lang==='zh'){
+      return portraits[i]+(j!=null?'愿你'+list[1][j]+'！':'')+(k!=null?'下次见面，一起'+list[2][k]+'吧。':'');
+    }
+    if(!old)return ['My sunshine.','You crack me up.','You ground me.','So many ideas!','You take action!','So easygoing!'][i]+
+      (j!=null?' '+['Good luck!','Dream big!','Stay happy!','Stay healthy!','Ace those exams!','Get rich!'][j]:'')+
+      (k!=null?' '+['Hot pot soon?','Road trip soon?','Photo time?','Play ball soon?','Karaoke soon?','Stay up late?'][k]:'');
     return lang==='zh'?'我眼中的你是「'+list[0][i]+'」。'+(j!=null?'愿你'+list[1][j]+'！':'')+(k!=null?'明年一起'+list[2][k]+'吧。':''):
       'You: '+list[0][i]+'.'+(j!=null?' Wish: '+list[1][j]+'.':'')+(k!=null?' Us: '+list[2][k]+'.':'');
   }
-  function read(msg){
-    for(const lang of ['zh','en']){
-      const list=copy[lang], a=[];
-      for(let k=0;k<3;k++){
-        const i=list[k].findIndex((_,index)=>msg.startsWith(phrase([...a,index],lang)));
+  // Prefixes also let a friend add a line without losing their three choices.
+  // Older sealed notes keep their own vocabulary and exact text.
+  const lexicons=[];
+  for(const lang of ['zh','en'])for(const old of [false,true]){
+    const prefixes=[0,1,2].map(k=>copy[lang][k].map((_,i)=>{
+      const prev=Array(k).fill(0);
+      return phrase([...prev,i],lang,old).slice(phrase(prev,lang,old).length);
+    }));
+    lexicons.push({prefixes,lang,old});
+  }
+  function parse(msg){
+    let best={answers:[],old:false};
+    if(!msg)return best;
+    for(const {prefixes,old} of lexicons){
+      let offset=0;
+      const a=[];
+      for(const list of prefixes){
+        const i=list.findIndex(text=>msg.startsWith(text,offset));
         if(i<0)break;
         a.push(i);
+        offset+=list[i].length;
       }
-      if(a.length)return a;
+      if(a.length>best.answers.length)best={answers:a,old};
+      if(a.length===3)return best;
     }
-    return [];
+    return best;
+  }
+  function read(msg){return parse(msg).answers}
+  function keepsake(msg){
+    const {answers:a,old}=parse(msg);
+    if(old||a.length!==3||!['zh','en'].some(lang=>phrase(a,lang)===msg))return '';
+    return '<span class="sg-vignette sg-page-2">'+art(2,a[2])+'</span>';
   }
   // Keep V3 envelopes readable. The V4 tube follows the first choice.
   function unseal(f){
     const a=read(f.message||'');
     if(!a.length)return {...f,bloom:null};
     const motif=a[1]??a[0];
-    const exact=suffix=>['zh','en'].some(lang=>phrase(a,lang)+suffix===f.message);
+    const exact=suffix=>lexicons.some(({lang,old})=>phrase(a,lang,old)+suffix===f.message);
     const current=a.length===3&&exact(' ✧');
     if(current||exact(' ✦')){
       const tube=(current?a[0]:(a[2]??a[0]))%5;
@@ -49,51 +96,43 @@ window.SkySigns = (() => {
     return {...f,bloom:f.shape===shapes[motif]?images[motif]:null};
   }
   function results(items){
-    const all=items.map(x=>read(x.msg));
-    const categories=copy[en()?'en':'zh'].map((list,k)=>list.map((name,i)=>({
-      name,n:all.filter(a=>a[k]===i).length
-    })).filter(x=>x.n).sort((a,b)=>b.n-a.n));
+    const lang=en()?'en':'zh';
+    const all=items.map(x=>parse(x.msg));
+    const categories=copy[lang].map((list,k)=>{
+      const names=[...new Set([...list,...archive[lang][k]])];
+      const counts=new Map(names.map(name=>[name,0]));
+      for(const {answers,old} of all){
+        if(answers[k]==null)continue;
+        const name=(old?archive:copy)[lang][k][answers[k]];
+        counts.set(name,counts.get(name)+1);
+      }
+      return [...counts].map(([name,n])=>({name,n})).filter(x=>x.n).sort((a,b)=>b.n-a.n);
+    });
     const blooms=items.map(x=>x.bloom || ({ju:'mei',xin:'liu',xing:'xingguang'})[x.shape]).filter(Boolean);
     return {count:items.length,groups:categories[0],categories,blooms};
   }
-  // Keep the clock, roof, lanterns, Nian and drawing surface in place. Only
-  // the depot becomes a set of three printed pages; each is built once.
-  const prompts = {
-    zh: {
+  const prompts={
+    zh:{
       steps:['印象','心愿','约定'],
-      questions:['你眼里的 @ 是哪种朋友？','最想把哪份好运送给 @？','下次见面，想和 @ 做什么？'],
-      anonymous:'匿名送出烟花', extra:'添句话或署名', ready:'给 @ 的烟花', back:'上一题', exit:'看夜空',
-      seal:'元旦零点再拆，只有对方能看。', open:'对方现在就能拆开啦。', sending:'正在封存…',retry:'再试一次',
-      hints:['答三题，送一束烟花！','这份好运会在天上开花。','最后，约件想做的事吧！'],
-
+      chapters:['第一问','第二问','第三问','送烟花'],
+      questions:[['你眼里的 @','是哪种朋友？'],['想送给 @','哪一份好运？'],['下次见到 @','想一起做什么？'],['给 @ 的','新年烟花']],
+      anonymous:'匿名送出烟花', extra:'添句话或署名', back:'上一题', exit:'看夜空',
+      seal:'元旦零点，只有对方能拆开。', open:'这封祝福只有对方能读。', sending:'正在封存…',retry:'再试一次',
+      hints:['点选三次，送我一束烟花！','选哪一朵，就放哪一朵。','说好了，可要算数哦！']
     },
-    en: {
+    en:{
       steps:['Friend','Wish','Plans'],
-      questions:['What kind of friend is @?', 'What do you wish for @?', 'Next time you see @, what will you do?'],
-      anonymous:'Send anonymously', extra:'Add a note or sign', ready:'A firework for @', back:'Back', exit:'View sky',
-      seal:'Just for them, after midnight in Beijing.', open:'They can open it now.', sending:'Sealing…',retry:'Retry',
-      hints:['Three picks, one firework!', 'Pick the burst they’ll see.', 'One last pick. Make a plan!'],
-
+      chapters:['1 / 3','2 / 3','3 / 3','2027'],
+      questions:[['Which one reminds you','of @?'],['What do you wish','for @?'],['Next time you see @,','what’s the plan?'],['A firework','for @']],
+      anonymous:'Send anonymously',extra:'Add a note or sign',back:'Back',exit:'View sky',
+      seal:'Only they can read it after midnight.',open:'For their eyes only.',sending:'Sealing…',retry:'Retry',
+      hints:['Pick three to send a firework!','This is the burst they’ll see.','Make plans together!']
     }
   };
-  // Tiny two-colour print blocks for the first and last pages.
-  const marks = [
-    '<path class="gold" d="M22 2l4 8 8-5-1 10 9 1-7 7 6 6-9 1 1 10-8-6-5 8-4-8-9 4 2-9-8-3 7-6-6-7 10 1 1-10 5 6Z"/><circle class="red" cx="22" cy="22" r="11"/><path class="white" d="M16 22q5 10 12-1M17 18v1m9-1v1"/>',
-    '<path class="green" d="M22 17Q3 17 5 4q15 0 17 13Zm0-4Q27 1 38 5q-3 10-16 8Z"/><path class="gold" d="M21 13C6 9 1 29 14 37q8 6 17-1c14-12 4-30-10-23Z"/><path d="M12 23q3-4 6 0m7 0q3-4 6 0M15 27q8 12 14-1Z" class="red"/><path d="M17 33l2 1"/>',
-    '<path d="M21 15Q3 1 14 3q12 2 8 12 11-20 11-8 0 7-12 8Z" class="gold"/><path class="red" d="M8 17l7-6h14l7 6-1 22-26 1Z"/><path d="M8 18h28M22 34c-16-9-4-16 0-9 5-8 16 0 0 9Z" class="gold"/>',
-    '<path class="gold" d="M15 31c0-7-7-7-6-15C10 1 33 0 35 15c1 8-6 11-6 16Z"/><path class="red" d="M14 31h16l-2 7-6 3-6-3Z"/><path d="M17 35h10M21 30l-4-11 5 3 5-4-4 12M3 8l3 3M38 6l-2 3M2 20h4m33 1h3"/><path class="white" d="M15 15q1-4 5-4"/>',
-    '<path d="M3 12h12M2 18h8M7 36h28"/><path class="red" d="M18 7l9 4-1 8 13 6q4 2 2 7L8 31l2-9Z"/><path d="M9 27l32 1v5H8Z" class="gold"/><path class="white" d="M23 17l-3 3m8 0-3 3m7-1-2 2"/>',
-    '<path class="gold" d="M24 4C-5 3 0 44 26 39q11-2 14-14C20 36 10 13 24 4Z"/><path class="red" d="M32 2l2 7 7 2-6 4-2 6-3-6-6-3 6-3Z"/><path d="M9 21q2 3 5 0m2 7 3 1"/>',
-    '<path class="red" d="M3 19q2 18 19 18t19-18Z"/><path class="gold" d="M3 18q3-8 10-4 5-10 12-2 10-4 15 6Z M14 36h16v4H14Z"/><path d="M28 15 37 2m-6 14L42 6M12 8q-4-2-1-6M20 6q-2-2 0-4"/><path class="white" d="M9 24q11 7 26 0"/>',
-    '<path class="gold" d="M15 12V6q7-4 14-1v7M6 34v5m30-6v6"/><path class="red" d="M4 12l35-1 1 23-36 1Z"/><path class="gold" d="M10 12h4v22h-4Zm20 0h4v22h-4Z"/><path class="cream" d="m17 20 10-4 2 10-10 3Z"/>',
-    '<path class="red" d="M4 13h9l3-6h12l3 5h9v23L4 36Z"/><path d="M5 16h34M9 10h2"/><circle class="gold" cx="22" cy="24" r="11"/><circle class="blue" cx="22" cy="24" r="7"/><path class="white" d="M19 24q0-3 3-3"/>',
-    '<circle class="red" cx="22" cy="22" r="17.5"/><path d="M8 13q17 4 26 21M17 5q11 18-5 31M6 29q21 1 24-22M38 16q-14-1-13 23"/><path class="white" d="M11 12l3-3"/>',
-    '<path class="red" d="M14 10 36 4v23h-3V12l-16 5v15h-3Z"/><ellipse cx="10" cy="33" rx="7" ry="5" class="gold"/><ellipse cx="29" cy="28" rx="7" ry="5" class="gold"/><path class="gold" d="M6 9l2 5 4 1-4 2-2 5-2-5-3-1 3-2Z"/>',
-    '<path class="gold" d="M3 7h27v18H15l-7 6v-6H3Z"/><path class="red" d="M16 17h25v17h-5v6l-8-6H16Z"/><path d="M8 13h14"/><path class="white" d="M22 25h1m5 0h1m5 0h1"/>'
-  ];
+  // Two transparent 3x2 woodblock sheets. Wishes use the exact launch textures.
   function art(step,i){
-    if(step===1) return `<span class="wish-ink"><img alt="" decoding="async" src="fw/${images[i]}.png"></span>`;
-    return `<svg viewBox="0 0 44 44" aria-hidden="true" class="seal-art">${marks[i+(step===2?6:0)]}</svg>`;
+    if(step===1)return `<img class="sg-bloom" alt="" src="fw/${images[i]}.png">`;
+    return `<span class="sg-print" aria-hidden="true" style="background-position:${i%3*50}% ${i<3?0:100}%"></span>`;
   }
   function mount({owner,submit,manual,track,close,initial=[],isOpen,save}){
     const stage=document.getElementById('stage');
@@ -105,20 +144,22 @@ window.SkySigns = (() => {
     const lang=()=>en()?'en':'zh';
     const words=()=>prompts[lang()];
 
-    const short=()=>[...owner].length>7 ? tr('这位朋友','your friend') : owner;
-    const slot=(s)=>s.replace('@',()=>short());
-    const page=(k)=>`<div class="sg-options" hidden>${copy.zh[k].map((_,i)=>
-      `<button class="sg-choice" data-ans="${i}" type="button">${art(k,i)}<span></span></button>`).join('')}</div>`;
-    el.innerHTML=`<div class="sg-top">
+    const slot=s=>s.replace('@',()=>owner);
+    const page=k=>`<div class="sg-options sg-page-${k}" hidden>${copy.zh[k].map((_,i)=>
+      `<button class="sg-choice" data-ans="${i}" type="button">${art(k,i)}<span class="sg-label"></span></button>`).join('')}</div>`;
+    el.innerHTML=`<div class="sg-scene">
+        <div id="sgChapter" class="cart" aria-hidden="true"></div>
+        <h2 id="sgTitle" tabindex="-1" aria-live="polite"><span></span> <b></b></h2>
+        ${[0,1,2].map(page).join('')}
+        <div id="sgReview" hidden>
+          <div class="sg-letter"><p id="sgMessage"></p><button type="button" id="sgEdit"></button></div>
+          <button type="button" id="sgSend" class="btn"></button>
+        </div>
+      </div>
+      <div class="sg-foot">
         <button id="sgBack" type="button"></button>
+        <button id="sgExit" type="button"></button>
         <div class="sg-steps">${[0,1,2].map(k=>`<button type="button" data-edit="${k}"><i></i><b></b></button>`).join('')}</div>
-        <button id="sgExit" type="button"></button></div>
-      <h2 id="sgTitle" tabindex="-1" aria-live="polite"></h2>
-      ${[0,1,2].map(page).join('')}
-      <div id="sgReview" hidden>
-        <p id="sgMessage"></p>
-        <button type="button" id="sgEdit"></button>
-        <button type="button" id="sgSend" class="btn"></button>
       </div>
       <p id="sgError" role="alert" hidden></p>`;
     const $=s=>el.querySelector(s);
@@ -130,12 +171,21 @@ window.SkySigns = (() => {
     tube.className='sg-tube';tube.alt='';tube.hidden=true;
     const preview=document.createElement('img');
     preview.className='sg-preview';preview.alt='';preview.hidden=true;
-    stage.append(el,note,tube,preview);
+    const badge=document.createElement('span');
+    badge.className='sg-print sg-badge';
+    badge.setAttribute('aria-hidden','true');
+    $('#sgReview').prepend(preview);
+    $('.sg-letter').append(badge);
+    stage.append(el,note,tube);
+    const title=$('#sgTitle');
+    title.classList.toggle('long-name',[...owner].length>7);
+    // Warm the promise sheet before the second choice is made.
+    const plans=new Image();plans.decoding='async';plans.src='promises.webp';
     stage.classList.add('choosing');
     fitScene();
     function leave(){
-      stage.classList.remove('choosing');
-      el.remove();note.remove();tube.remove();preview.remove();
+      stage.classList.remove('choosing','sg-ready');
+      el.remove();note.remove();tube.remove();
       fitScene();
       close();
     }
@@ -150,22 +200,30 @@ window.SkySigns = (() => {
     }
     function draw(focus=true){
       const w=words(), done=step===3;
-      $('#sgBack').disabled=step===0 && !editing;
-      $('#sgBack').textContent=step===0&&!editing?'':(editing?tr('返回','Return'):w.back);
+      const first=step===0&&!editing;
+      $('#sgBack').hidden=first;
+      $('#sgExit').hidden=!first;
+      $('#sgBack').textContent=editing?tr('返回','Return'):w.back;
+      stage.classList.toggle('sg-ready',done);
+      $('#sgChapter').textContent=w.chapters[step];
       tabs.forEach((tab,k)=>{
         const picked=answers[k]!=null;
         tab.disabled=k>answers.length||k===step;
         tab.setAttribute('aria-current',k===step?'step':'false');
         tab.querySelector('i').textContent=k!==step&&picked?'✓':(en()?String(k+1):'一二三'[k]);
+        tab.querySelector('b').textContent=picked&&k!==step&&!en()?copy.zh[k][answers[k]]:w.steps[k];
+        tab.classList.toggle('picked',picked&&k!==step);
         tab.setAttribute('aria-label',w.steps[k]+(picked?' · '+copy[lang()][k][answers[k]]:''));
         pages[k].hidden=k!==step;
       });
-      $('#sgTitle').textContent=slot(done?w.ready:w.questions[step]);
+      title.firstElementChild.textContent=slot(w.questions[step][0]);
+      title.lastElementChild.textContent=slot(w.questions[step][1]);
       $('#sgReview').hidden=!done;
       $('#sgError').hidden=true;
       note.textContent=done?(isOpen()?w.open:w.seal):w.hints[step];
       if(done){
         const msg=phrase(answers,lang());
+        badge.style.backgroundPosition=(answers[2]%3*50)+'% '+(answers[2]<3?0:100)+'%';
         $('#sgMessage').textContent=en()?msg:msg.replace(/([。！])(?=.)/g,'$1\n');
         $('#sgSend').textContent=w.anonymous;
       }else{
@@ -180,9 +238,9 @@ window.SkySigns = (() => {
       if(motif!=null&&preview.dataset.motif!==String(motif)){
         preview.src=`fw/${images[motif]}.png`;preview.dataset.motif=motif;
       }
-      preview.hidden=motif==null||step<2;
+      preview.hidden=motif==null||!done;
 
-      if(focus && el.matches(':focus-within'))$('#sgTitle').focus({preventScroll:true});
+      if(focus&&el.matches(':focus-within'))title.focus({preventScroll:true});
     }
     function jump(k){
       if(busy||k<0||k>answers.length)return;
@@ -227,5 +285,5 @@ window.SkySigns = (() => {
     el.unlock=()=>{if(step===3)note.textContent=words().open;};
     label();draw(false);
   }
-  return {mount,copy,phrase,read,unseal,results,images,shapes};
+  return {mount,copy,phrase,read,unseal,keepsake,results,images,shapes};
 })();
