@@ -2,14 +2,13 @@
 window.installSkySound=function(getGraph){
   const forced=new URLSearchParams(location.search).has('mute');
   let active=false, blocked=forced, ctx,bus,bed,music,track,bank;
-  let duckUntil=0,last=-1,generation=0,playing=false;
+  let uiQuietUntil=0,last=-1,generation=0,playing=false;
   const enabled=()=>active&&!blocked&&!document.hidden;
   function volume(){
     if(!bed)return;
     const t=ctx.currentTime,g=bed.gain;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(enabled()&&t>=duckUntil ? .22:0,t,.025);
-    if(enabled()&&duckUntil>t)g.setTargetAtTime(.22,duckUntil,.55);
+    g.setTargetAtTime(enabled() ? .22:0,t,.025);
   }
   // Fetch and decode silently. Only a trusted user gesture can start a source.
   function load(){
@@ -75,8 +74,8 @@ window.installSkySound=function(getGraph){
   function cue(kind,i=0){
     if(!enabled()||!ctx)return;
     const t=ctx.currentTime;
-    if(kind==='launch'){duckUntil=t+3.7;generation++;volume();return}
-    if(!effects[kind]||!bank||t<duckUntil||t-last<(kind==='lamp' ? .085:.145))return;
+    if(kind==='launch'){uiQuietUntil=t+3.7;generation++;return}
+    if(!effects[kind]||!bank||t<uiQuietUntil||t-last<(kind==='lamp' ? .085:.145))return;
     last=t;
     const token=++generation,[sample,level,speed=1]=effects[kind];
     const [offset,duration]=window.skyFoley.marks[sample];

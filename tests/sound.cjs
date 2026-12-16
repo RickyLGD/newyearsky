@@ -8,7 +8,8 @@ global.document={hidden:false,documentElement:{lang:'zh'},addEventListener(k,f){
 global.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(4)});
 require('../foley.js');require('../sound.js');
 let graphs=0;
-const gain={setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}};
+const changes=[];
+const gain={setTargetAtTime(v){changes.push(v)},setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}};
 const ctx={currentTime:0,createGain:()=>({gain,connect(){}}),decodeAudioData:(data,ok)=>ok({}),
  createBufferSource:()=>({playbackRate:{},connect:x=>x,start(...args){starts.push(args)}}),
  suspend:async()=>ctx.state='suspended',resume:async()=>ctx.state='running'};
@@ -22,6 +23,11 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  for(const k of ['lamp','cloud','nian','lantern','wish','bag','walk','photo','ball','song','chat','seal']){
    ctx.currentTime+=1;const n=starts.length;a.cue(k,2);a.cue(k,2);await tick();assert.equal(starts.length,n+(k==='walk'?2:1));
  }
+ const before=changes.slice();
+ assert.equal(before.at(-1),.22);
+ a.cue('launch');ctx.currentTime+=1;a.cue('launch');await tick();
+ assert.deepEqual(changes,before);
+ assert.equal(starts.filter(x=>x[1]===1.14&&x.length===2).length,1);
  const n=starts.length;a.block(true);click();ctx.currentTime++;a.cue('lamp');await tick();
  assert.equal(starts.length,n);assert.equal(saved,'2');assert.equal(a.enabled(),false);
  a.block(false);assert.equal(a.enabled(),true);

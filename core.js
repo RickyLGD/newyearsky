@@ -90,7 +90,7 @@
     if (!ac) { try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ac = new AC(); master = ac.createGain(); master.gain.value = 0.45; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.25; master.connect(lim).connect(ac.destination); } catch {ac=null;return null;} }
     if (ac.state === 'suspended'||ac.state==='interrupted') ac.resume().catch(()=>{});
     // 第一次有声音时，趁空闲先把噪声和回响备好，免得第一支烟花升空时卡一下
-    if (!audio.warm) { audio.warm = true; setTimeout(() => { try { noise(); } catch (e) {} }, 30); }
+    if (!audio.warm) { audio.warm = true; setTimeout(() => { try { noise(); space(); } catch (e) {} }, 30); }
     return ac;
   }
   // 噪声只生成一次（4 秒），每次播放都复用它，不在烟花炸开那一帧现算几万个随机数
@@ -118,10 +118,20 @@
     const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(190, at); o.frequency.exponentialRampToValueAtTime(85, at + 0.22); env(og, at, peak * 0.5, 0.002, Math.min(0.3, tail * 0.5)); o.connect(og).connect(master); o.start(at); o.stop(at + 0.4);
   }
   function thump(t) { bang(t, 0.3, 0.16); } // 地面发射的那一声：短，一下就收
-  // Keep just the original low launch thump and air, without the whistle.
+  // 升空：烟花哨子的尖啸“嗖——”。真实的哨音是一根管子里的药剂边烧边共鸣，音很尖很纯，
+  // 实测在 2～3 千赫；药剂越烧越短、空腔越来越长，再加上越飞越远，所以音高一路往下掉、音量渐弱。
   function whoosh(d = 0.95) {
     if (!audio()) return; const t = ac.currentTime; thump(t);
-    const t0=t+.04,end=t+d;
+    const t0 = t + 0.04, end = t + d, bp = ac.createBiquadFilter(), g = ac.createGain();
+    bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.setValueAtTime(3300, t0); bp.frequency.exponentialRampToValueAtTime(2000, end);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.04); g.gain.exponentialRampToValueAtTime(0.11, t0 + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, end);
+    bp.connect(g); g.connect(master); g.connect(space());
+    const jit = ac.createOscillator(), jg = ac.createGain(); jit.type = 'sawtooth'; jit.frequency.value = 73; jg.gain.value = 22; jit.connect(jg); jit.start(t0); jit.stop(end + 0.02); // 一点毛刺，不是大颤音
+    [['sine', 1, 1], ['square', 1, 0.22], ['sine', 2, 0.3], ['sine', 3, 0.12]].forEach(([type, m, vol]) => {
+      const o = ac.createOscillator(), og = ac.createGain(); o.type = type; og.gain.value = vol;
+      o.frequency.setValueAtTime(3200 * m, t0); o.frequency.exponentialRampToValueAtTime(1900 * m, end); jg.connect(o.frequency);
+      o.connect(og); og.connect(m === 1 ? bp : g); o.start(t0); o.stop(end + 0.02);
+    });
     const n = noise(d), f = ac.createBiquadFilter(), ng = ac.createGain(); f.type = 'bandpass'; f.Q.value = 0.8;
     f.frequency.setValueAtTime(2600, t0); f.frequency.exponentialRampToValueAtTime(1100, end);
     ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(0.05, t0 + 0.15); ng.gain.exponentialRampToValueAtTime(0.0001, end);
@@ -134,7 +144,7 @@
     bang(t, .45, 1.9 + R() * 0.3);
   }
   let sizzle;
-  function fizz(on) { if (on) { if (!audio()) return; const n = noise(3), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'highpass'; f.frequency.value = 3200; g.gain.value = 0.016; n.loop = true; n.connect(f).connect(g).connect(master); n.start(); sizzle = n; } else if (sizzle) { try { sizzle.stop(); } catch (e) {} sizzle = null; } }
+  function fizz(on) { if (on) { if (!audio()) return; const n = noise(3), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'highpass'; f.frequency.value = 3200; g.gain.value = 0.05; n.loop = true; n.connect(f).connect(g).connect(master); n.start(); sizzle = n; } else if (sizzle) { try { sizzle.stop(); } catch (e) {} sizzle = null; } }
   let touched = false;
   addEventListener('pointerdown', () => (touched = true), { capture: true });
   function buzz(p) { if (!touched) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
