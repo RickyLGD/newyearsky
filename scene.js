@@ -12,7 +12,7 @@ for (let i = 0; i < 18; i++) { const x = 20 + rnd() * 326, y = 20 + rnd() * 500,
 // 月亮和祥云（排布不动；云可以点）
 S += `<g class="deco" transform="translate(0 50)"><circle class="f-cream k" cx="130" cy="122" r="32"/><path class="k thin" d="M110 134 q20 11 42 -3 M116 143 q14 7 28 -2 M112 112 q8 -8 18 -6"/>`;
 const cloud = (x, y, s, id) => `<g class="tap" data-tap="cloud" data-id="${id}"><g transform="translate(${x} ${y}) scale(${s})"><path class="f-cream k" d="M0 0 c-13 0 -15 -17 -2 -19 c0 -15 21 -19 27 -6 c9 -11 28 -4 25 9 c13 0 15 16 0 16 Z"/><path class="k thin" d="M12 -8 c5 -7 14 -1 9 5 M30 -6 c5 -5 11 0 7 4"/><rect x="-18" y="-34" width="88" height="54" fill="transparent" class="hit"/></g></g>`;
-S += cloud(176, 172, 0.7, 'c1') + '</g>' + cloud(292, 310, 0.95, 'c2') + cloud(8, 403, 1.15, 'c3');
+S += cloud(176, 172, 0.7, 'c1') + cloud(292, 262, 0.95, 'c2') + cloud(8, 396, 1.15, 'c3') + '</g>';
 // 远处的屋脊
 S += `<path class="f-navy" d="M-8 600 V540 H26 L44 518 H98 L116 540 H150 V506 L172 484 L194 506 V540 H228 L248 516 H312 L330 540 H374 V600 Z"/>`;
 // 窗户：点一下关灯 / 开灯
@@ -66,15 +66,7 @@ SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪�
 function fitScene() {
   const fr = document.getElementById('frame').getBoundingClientRect(); if (!fr.width) return;
   const mode = fr.height / fr.width > 652 / 366 ? 'xMidYMax meet' : 'xMidYMax slice';
-  document.querySelectorAll('.scene').forEach((v) => {
-    if (v.getAttribute('preserveAspectRatio')!==mode) v.setAttribute('preserveAspectRatio', mode);
-  });
-  // Keep the moon visible above the rooftops as the question tray changes height.
-  const shift=Math.max(0,Math.round(652-fr.height*366/fr.width+92-172));
-  const frame=document.getElementById('frame');
-  frame.style.setProperty('--sky-offset',shift+'px');
-  frame.style.setProperty('--moon-slide',Math.round(652-fr.height*366/fr.width-107)+'px');
-  document.getElementById('stage').classList.toggle('tight-sky',fr.height/fr.width < 1.02);
+  document.querySelectorAll('.scene').forEach((v) => v.setAttribute('preserveAspectRatio', mode));
   document.getElementById('stage').style.setProperty('--k', (fr.width / 366).toFixed(3));
 }
 fitScene(); addEventListener('resize', fitScene);
@@ -104,10 +96,7 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { cle
 const stageEl = document.getElementById('stage');
 stageEl.addEventListener('scroll', () => { if (stageEl.scrollTop || stageEl.scrollLeft) { stageEl.scrollTop = 0; stageEl.scrollLeft = 0; } }, { passive: true });
 // iOS 微信里收起键盘后页面常常卡在半截，顺手拉回顶上
-document.addEventListener('focusout', e => {
-  if (!e.target.matches('textarea,input')) return;
-  setTimeout(() => { if (!typing()) { window.scrollTo(0, 0); fitKeyboard(); } }, 60);
-});
+document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { window.scrollTo(0, 0); fitKeyboard(); } }, 60));
 
 // ---------- 烟花画法：像盖上去的木版菊花 ----------
 const FW = {}, FW_ORIGIN = { yuan: [0.5, 0.5], liu: [0.5, 0.3], mei: [0.5, 0.5], huan: [0.5, 0.5], xingguang: [0.5, 0.5], caihong: [0.5, 0.18] }, FW_ORDER = ['yuan', 'mei', 'xingguang', 'liu', 'caihong', 'huan'];

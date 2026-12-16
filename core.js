@@ -322,8 +322,6 @@
         if (dirty) { ctx.clearRect(0, 0, W, H); dirty = false; }
         return;
       }
-      // A single still frame is enough while the recipient is reading.
-      if (T.depot && !$('#cardWrap').hidden && !fws.some(f=>f.out)) return;
       dirty = true;
       ctx.clearRect(0, 0, W, H);
       const t = now / 1000;
@@ -337,16 +335,7 @@
         if (!f.started) { f.started = true; whoosh(f.dur / 1000); const g = tubesEl.querySelector(`.tube[data-i="${T.depot ? f.i : f.i % MAX}"]`); if (g) { g.classList.add('fired'); setTimeout(() => g.classList.add('spent'), 500); } if (T.depot) { const d = $(`#depotRow .dp[data-i="${f.i}"]`); if (d) { d.classList.remove('out'); d.classList.add('done'); } } }
         const q = Math.min(p, 1), [rx, ry] = f.at(q);
         T.rocket(ctx, f, q, rx, ry, f.at);
-        if (p >= 1) {
-          f.burst = f.born + f.dur;
-          // Sync the card to launch time even if the burst frame arrived late.
-          // Paint the first bloom on this frame, without an extra frame of delay.
-          T.bloom(ctx, f, Math.max(.02,(now-f.burst)/1000), t);
-          if (f.auto) setTimeout(() => {
-            if (fws.includes(f) && !f.out && $('#cardWrap').hidden) openCard(f.i);
-          }, Math.max(850, f.burst + 1800 - performance.now()));
-          boom(); buzz(25); shake();
-        }
+        if (p >= 1) { f.burst = f.born + f.dur; if (f.auto) setTimeout(() => { if (fws.includes(f)) openCard(f.i); }, 2300); boom(); buzz(25); shake(); }
       }
       wakeFrame();
     }
@@ -544,7 +533,7 @@
       flyIn(from, st.items.length - 1, () => { setPose('cheer', 1800); toast(said, 3600); }, () => { st.count = count; });
     }
     // 放进仓库：筒从面板里它原来的位置飞起，划一道弧落进仓库自己的格子，落地压扁一下再弹回
-    // 时间线：0–440ms 筒飞、仓库那格空着、按钮不变；落地压扁弹回 + 年兽欢呼；再过 0.13 秒“我的”出现、标题和按钮一起换，按钮轻轻弹一下
+    // 时间线：0–820ms 筒飞、仓库那格空着、按钮不变；落地压扁弹回 + 年兽欢呼；再过 0.4 秒“我的”出现、标题和按钮一起换，按钮轻轻弹一下
     function flyIn(from, i, onLand, onSettle) {
       const it = st.items[i];
       const settle = () => { if (it) delete it.landing; if (onSettle) onSettle(); renderTubes(); tick(); };
@@ -559,7 +548,7 @@
         { transform: `translate(${dx}px, ${dy}px) scale(${k})` },
         { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 90}px) scale(${k * 1.15}) rotate(-12deg)`, offset: 0.45 },
         { transform: 'none' },
-      ], { duration: 440, easing: 'cubic-bezier(.35, .05, .35, 1)' });
+      ], { duration: 820, easing: 'cubic-bezier(.35, .05, .35, 1)' });
       a.onfinish = a.oncancel = () => {
         fly.remove(); if (it) it.landing = 2; renderTubes(); // 落地：筒出现，名字先不出
         const a2 = $(`#depotRow .dp[data-i="${i}"] .dp-art`);
@@ -568,7 +557,7 @@
         setTimeout(() => {
           settle();
           const b = $('#mainBtn'); if (b.animate) b.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
-        }, 130);
+        }, 400);
       };
     }
     if (T.depot) { // 朋友只是把筒放进仓库，不会当场炸，所以点一下就行；“按住点燃”留给主人放烟花

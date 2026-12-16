@@ -40,20 +40,16 @@ for (const lang of ['zh','en']) {
     const a=[i,j,k];
     const current=s.phrase(a,lang);
     unique.add(current);
-    const visual=s.keepsake(current);
-    assert.ok(visual.includes('background-position:'+ (k%3*50)+'% '+(k<3?0:100)+'%'));
-    assert.equal(s.keepsake(current+' A note'),'');
     for(const n of [1,2,3]){
       const old=s.phrase(a.slice(0,n),lang,true);
       assert.deepEqual(s.read(old),a.slice(0,n));
       const unpacked=s.unseal({message:old+(n===3?' ✧':' ✦'),shape:'xin',tube:0});
       assert.equal(unpacked.message,old);
       assert.equal(unpacked.bloom,s.images[n===1?i:j]);
-      assert.equal(s.keepsake(old),'');
     }
   }
   assert.equal(unique.size,216);
-  console.log(lang,unique.size,'unique illustrated promises and legacy compatibility passed');
+  console.log(lang,unique.size,'unique promises and legacy compatibility passed');
 }
 document.documentElement.lang='zh';
 const mix=s.results([{msg:s.phrase([5,3,4],'zh',true)},{msg:s.phrase([5,3,4],'zh')}]);

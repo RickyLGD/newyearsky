@@ -31,7 +31,7 @@
   function meteor(x, y, force) {
     if (!box || still) return;
     const now = performance.now();
-    if (!force && (now - last < 1200 || document.hidden || box.closest('.choosing'))) return;
+    if (!force && (now - last < 1200 || document.hidden)) return;
     last = now;
     const m = el('meteor');
     m.style.cssText = `left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;--dur:${(850 + Math.random() * 300).toFixed(0)}ms`;

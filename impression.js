@@ -77,11 +77,6 @@ window.SkySigns = (() => {
     return best;
   }
   function read(msg){return parse(msg).answers}
-  function keepsake(msg){
-    const {answers:a,old}=parse(msg);
-    if(old||a.length!==3||!['zh','en'].some(lang=>phrase(a,lang)===msg))return '';
-    return '<span class="sg-vignette sg-page-2">'+art(2,a[2])+'</span>';
-  }
   // Keep V3 envelopes readable. The V4 tube follows the first choice.
   function unseal(f){
     const a=read(f.message||'');
@@ -183,7 +178,17 @@ window.SkySigns = (() => {
     const plans=new Image();plans.decoding='async';plans.src='promises.webp';
     stage.classList.add('choosing');
     fitScene();
+    function placeMoon(){
+      const frame=document.getElementById('frame'),r=frame.getBoundingClientRect();
+      if(!r.width)return;
+      frame.style.setProperty('--moon-slide',Math.round(652-r.height*366/r.width-107)+'px');
+      stage.classList.toggle('tight-sky',r.height/r.width<1.02);
+    }
+    placeMoon();window.addEventListener('resize',placeMoon);
     function leave(){
+      window.removeEventListener('resize',placeMoon);
+      stage.classList.remove('tight-sky');
+      document.getElementById('frame').style.removeProperty('--moon-slide');
       stage.classList.remove('choosing','sg-ready');
       el.remove();note.remove();tube.remove();
       fitScene();
@@ -285,5 +290,5 @@ window.SkySigns = (() => {
     el.unlock=()=>{if(step===3)note.textContent=words().open;};
     label();draw(false);
   }
-  return {mount,copy,phrase,read,unseal,keepsake,results,images,shapes};
+  return {mount,copy,phrase,read,unseal,results,images,shapes};
 })();

@@ -1,32 +1,14 @@
 @font-face{font-family:SkySong;src:url('sky.woff2') format('woff2');font-weight:400 900;font-display:swap}
-/* Same three stacks as the launch scene. Local faces on Macs and iPhones,
-   bundled print face before the generic fallback on Android. */
-html[lang^=zh] .stage{
-  --han:"Libian SC","Baoli SC","STKaiti","Kaiti SC","KaiTi",var(--song);
-  --song:"Songti SC","STSongti-SC-Regular","STSong","Noto Serif CJK SC",SkySong,"Source Han Serif SC",serif;
-  --num:"Bodoni 72",Didot,"Songti SC",SkySong,serif;
-}
-.stage{isolation:isolate}
-/* Keep the grain on its own sheet, not a live SVG displacement on a
-   650px scene with six animating lamps or a clock changing every second. */
-.stage #frame,.stage .cal,.stage .btn.burning{filter:none}
-.stage .grain{mix-blend-mode:normal;opacity:.16;transform:translateZ(0)}
-.stage .lamp-glow{animation:none;opacity:.6}
-.stage .lamp.swing .lamp-glow,.stage .lamp.swing-s .lamp-glow{animation:lampFlash .9s ease-out}
 /* The questions share the stage and its print margins, ground line, character,
    paper, type stacks and button styles. Only the activity in the sky changes. */
 .stage.choosing{--base:calc(76px + var(--sb));--ground:calc(188px * var(--k))}
 html[lang] .stage.choosing .frame,html[lang] .stage.choosing .sprites{bottom:var(--base)}
 .stage.choosing :is(#mainBtn,#depot,#say,#cart,.cal,#slip){visibility:hidden;pointer-events:none}
 .stage.choosing .btn.hint,.stage.choosing #say,.stage.choosing .nian.talk{animation:none}
-.stage.choosing .deco{translate:195px calc(var(--moon-slide,0px) - 14px);transform-origin:130px 122px;scale:.78}
-.stage.choosing [data-id=c1]{translate:-97px 0px}
-.stage.choosing [data-id=c2]{translate:62px 14px}
-.stage.choosing [data-id=c3]{translate:-58px 65px}
-.stage.choosing .scene .carve{opacity:.23}
-.stage.choosing .ambient{opacity:.6}
-.stage.choosing .lantern:nth-last-child(-n+4){display:none}
-.stage.choosing .grain{opacity:.08}
+.stage.choosing .deco > :is(circle,path){translate:195px calc(var(--moon-slide,0px) - 14px);transform-origin:130px 122px;scale:.78}
+.stage.choosing [data-id=c1]{translate:119px calc(var(--moon-slide,0px) - 14px);transform-origin:130px 122px;scale:.78}
+.stage.choosing [data-id=c2]{translate:62px 12px}
+.stage.choosing [data-id=c3]{translate:-58px 22px}
 .stage.choosing #langBtn{
  left:auto;right:17px;top:auto;bottom:calc(var(--sb) + 17px);translate:none;
  box-shadow:none;border:0;background:none;min-width:42px;height:44px;padding:0;
@@ -109,16 +91,6 @@ html[lang] .stage.choosing .sg-say::after{right:10px;bottom:-8px;display:block}
 .sg-preview{height:100%;width:55%;min-height:0;object-fit:contain;pointer-events:none}
 .sg-letter{position:relative}
 .sg-letter .sg-badge{position:absolute;width:23%;height:auto;top:auto;right:0;bottom:calc(100% - 9px);transform:rotate(5deg)}
-.sg-vignette{display:grid;place-items:center;margin-top:13px}
-.sg-vignette .sg-print{width:90px;height:90px}
-.card-body .sg-vignette + .c-msg{margin:8px 13px 12px;font-size:18px;line-height:1.52}
-@media(max-height:650px){.sg-vignette .sg-print{width:58px;height:58px}}
-@media(max-height:490px){.sg-vignette{display:none}}
-.stage .card:has(.sg-vignette){filter:none;max-height:calc(100% - 8px);width:min(308px,calc(100vw - 48px))}
-.stage .card:has(.sg-vignette) .card-body{min-height:0;overflow-y:auto;scrollbar-width:none;display:flow-root}
-.stage .card:has(.sg-vignette) .card-body::-webkit-scrollbar{display:none}
-.card-body .sg-vignette + .c-msg{margin-inline:10px;letter-spacing:0;text-wrap:initial}
-@media(max-height:520px){.stage .card:has(.sg-vignette){gap:8px;padding-bottom:8px}}
 @media(min-height:970px){
  .sg-scene{grid-template-rows:28% minmax(0,1fr)}
  .sg-options{max-height:426px;align-self:center;width:100%}
@@ -218,12 +190,3 @@ html[lang=en] .sg-steps i{font-size:13px;width:17px;height:19px}
 #sgInvite{border-radius:0;min-height:46px}
 #sgReset{align-self:flex-start;border:none;background:none;font:14px var(--song);padding:6px 0;text-decoration:underline;text-underline-offset:4px}
 #shareWrap h2{letter-spacing:.04em;overflow-wrap:anywhere;text-wrap:balance;padding-inline:26px}
-@media(prefers-reduced-motion:reduce){
-  .stage .nian .n-bob,.stage .spark{animation:none}
-}
-.stage .deco{translate:0 var(--sky-offset,0px)}
-/* Only the answer tray is replaced visually. Avoid animation work under the
-   questions; native taps on windows, clouds and lamps still work. */
-.stage.choosing :is(.lantern,.lantern-sway,.lantern-glow,.twinkle,.nian .n-bob){animation-play-state:paused;will-change:auto}
-.stage.choosing .nian.boing .n-bob,.stage.choosing .lantern-sway.flare{animation-play-state:running}
-.stage.choosing .rough{filter:none}
