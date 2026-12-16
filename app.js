@@ -88,12 +88,8 @@
   const app = { mode: skyId ? 'loading' : 'landing', data: null, offset: 0, rtt: Infinity, unlockAt: DEFAULT_UNLOCK, isTest: false, sawCount: false, zeroAt: 0, cheerUntil: 0 };
   const nowMs = () => Date.now() + app.offset;
   const toItem = (f, mine) => {
-    const a=SkySigns.read(f.message || '');
-    const motif=a[1]??a[0];
-    const sealed=a.length && ['zh','en'].some(l=>SkySigns.phrase(a,l)+' ✦'===f.message);
-    if(sealed)
-      f={...f,message:f.message.slice(0,-2),tube:(a[2]??a[0])%5,shape:SkySigns.shapes[motif]};
-    return {bloom:SkySigns.shapes[motif]===f.shape?SkySigns.images[motif]:null, id: f.id, ink: f.tube, shape: f.shape || 'ju', name: f.signer || t('aFriend'), msg: f.message || '', opened: !!f.opened, mine: !!mine, anon: !f.signer }; };
+    f=SkySigns.unseal(f);
+    return {bloom:f.bloom, id: f.id, ink: f.tube, shape: f.shape || 'ju', name: f.signer || t('aFriend'), msg: f.message || '', opened: !!f.opened, mine: !!mine, anon: !f.signer }; };
 
   // ---------- 年兽的话 ----------
   let sayBump = 0, sayKey = '', sayList = '', sayT0 = Date.now(), sayOver = null;
@@ -197,14 +193,18 @@
       document.getElementById('stage').classList.toggle('is-loading', loading); // 加载中题签、黄历先不出现
       const newYear = o.after || o.zero, unsealing = o.zero && !o.after && o.view === 'owner' && !landing;
       const cartTxt = landing ? t('siteTitle') : t('cart', { owner: o.owner });
-      set('cart', esc(cartTxt)); document.getElementById('cart').dataset.len = [...cartTxt].length > 13 ? 'xl' : [...cartTxt].length > 9 ? 'l' : '';
+      set('cart', esc(cartTxt));
+      const cart=document.getElementById('cart'),len=[...cartTxt].length>13?'xl':[...cartTxt].length>9?'l':'';
+      if(cart.dataset.len!==len)cart.dataset.len=len;
       const tip = loading ? esc(t('tipLoading')) : failed ? '' : landing ? t('tipLanding')
         : o.view !== 'owner' ? (o.mine ? esc(t('tipFriendMine', { owner: o.owner })) : o.n ? t('tipFriend', { n: o.n }) : esc(t('tipFriendFirst')))
         : unsealing ? t('tipUnsealing', { n: o.n })
         : o.after ? (o.n ? (o.opened >= o.n ? `<button class="depot-finale" type="button">${t('tipOwnerAllDone', { n: o.n })}</button>` : t('tipOwnerAfter', { n: o.n, opened: o.opened || 0 })) : esc(t('tipOwnerAfterEmpty'))) : t('tipOwnerBefore', { n: o.n });
       set('depotHead', `<b>${esc(t('depot'))}</b><span><span class="dh-txt">${tip}</span><button class="depot-all">${esc(t('all'))}</button></span>`);
-      document.getElementById('depotRow').dataset.empty = loading ? '' : failed ? t('emptyError') : landing ? t('emptyLanding') : o.view === 'owner' ? t('emptyOwner') : t('emptyFriend');
-      say(o);
+      const emptyHint = loading ? '' : failed ? t('emptyError') : landing ? t('emptyLanding') : o.view === 'owner' ? t('emptyOwner') : t('emptyFriend');
+      const row=document.getElementById('depotRow');
+      if(row.dataset.empty!==emptyHint)row.dataset.empty=emptyHint;
+      if (!document.getElementById('signs')) say(o);
       if (last10(o)) { // 最后 10 秒：黄历的大数字换成秒数，每跳一下放大再弹回
         set('calHead', esc(t('calBefore'))); set('calNum', String(+o.s)); set('calUnit', esc(t('calSecs')));
         set('calTime', esc(t('calLast'))); set('calFoot', esc(app.isTest ? t('calFootTest') : t('calFoot')));
@@ -228,9 +228,9 @@
       // wrapping until the words are unlocked. Manual designs retain their own artwork.
       const answers=SkySigns.read(d.msg);
       const wrapped=answers.length && (d.generated ||
-        (d.shape===SkySigns.shapes[answers[1]??answers[0]] && d.ink===(answers[2]??answers[0])%5 &&
+        (d.shape===SkySigns.shapes[answers[1]??answers[0]] && d.ink===answers[0]%5 &&
         ['zh','en'].some(l=>SkySigns.phrase(answers,l)===d.msg)));
-      const body = { p_id: skyId, p_friend_key: friendKey, p_tube: wrapped?Math.floor(Math.random()*5):d.ink, p_shape: wrapped?['ju','xin','xing'][Math.floor(Math.random()*3)]:d.shape, p_message: wrapped?d.msg+" ✦":d.msg, p_signer: d.name };
+      const body = { p_id: skyId, p_friend_key: friendKey, p_tube: wrapped?Math.floor(Math.random()*5):d.ink, p_shape: wrapped?['ju','xin','xing'][Math.floor(Math.random()*3)]:d.shape, p_message: wrapped?d.msg+(answers.length===3?" ✧":" ✦"):d.msg, p_signer: d.name };
       let r = await rpc('nys_add_firework', body);
       if (r.error === 'network') { // 网断了：等一下自动再试一次
         await new Promise((ok) => setTimeout(ok, 1200));
@@ -319,6 +319,7 @@
     if (window.SkyMotion && SkyMotion.setLively) SkyMotion.setLively(app.mode === 'friend' && r.unlocked);
     if (firstLoad && app.mode==='friend' && !r.mine) openSigns();
     if(firstLoad && app.mode==='owner' && qs.has('reply') && !justMade)openShare();
+    if (r.unlocked) $('signs')?.unlock();
     if (firstLoad) stampCart(); // 打开链接：数据到了，题签像开好夜空时那样盖章落下
     if (r.unlocked && !store.get('cheer.' + skyId)) {
       store.set('cheer.' + skyId, '1');
@@ -387,9 +388,9 @@
     try{initial=JSON.parse(store.get('answers.'+skyId)||'[]')}catch{}
     if(!Array.isArray(initial)||initial.length>3||initial.some(i=>!Number.isInteger(i)||i<0||i>5))initial=[];
     track('sign_open');
-    SkySigns.mount({owner:app.data.owner_name,track,initial,after:app.data.unlocked,
+    SkySigns.mount({owner:app.data.owner_name,track,initial,isOpen:()=>app.data.unlocked,
       save:a=>store.set('answers.'+skyId,JSON.stringify(a)),
-      submit:sky.sendSign,manual:sky.customize,close:()=>$('mainBtn').focus({preventScroll:true})});
+      submit:sky.sendSign,manual:sky.customize,close:()=>{sky.tick();$('mainBtn').focus({preventScroll:true})}});
   }
   function landing() {
     app.mode = 'landing'; app.unlockAt = DEFAULT_UNLOCK; app.isTest = false; document.title = t('docTitle');
@@ -532,6 +533,7 @@
   function applyLang() {
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
     $('langBtn').textContent = t('langBtn');
+    $('signs')?.relabel();
     T.inks.forEach((k, i) => (k.name = t('inks')[i]));
     document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = t(el.dataset.t)));
     document.querySelectorAll('[data-tp]').forEach((el) => (el.placeholder = t(el.dataset.tp)));

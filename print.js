@@ -90,8 +90,8 @@
       type(names.join('  ·  ') || txt('每一束烟花都值得珍藏','A sky full of good wishes'),80,1283,76,920,ink);
       type(counts ? txt('共收到 '+results.count+' 束烟花',results.count+' fireworks') : txt('愿我们明年也在彼此的生活里',"Here's to another year together"),80,1360,36,900,blue);
     } else {
-      type(txt('你眼中的我，', 'How do you see me?'),75,1184,59,638,ink);
-      type(txt('像哪一束烟花？','Pick a firework for me.'),75,1274,72,635,red);
+      type(txt('你眼里的我，', 'How do you see me?'),75,1184,59,638,ink);
+      type(txt('是哪种朋友？','Three picks, one firework.'),75,1274,72,635,red);
       type(mock ? txt('演示版 · 仅供预览','Demo · Preview only') : txt('长按识别  ·  北京时间零点启封','Scan to send · Midnight in Beijing'),76,1360,36,647,blue);
     }
     // Print texture. Draw the code last so the grain cannot touch it.

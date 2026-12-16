@@ -216,6 +216,7 @@
     let W = 0, H = 0;
     function resize() {
       const r = stage.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (W === r.width && H === r.height && cv.width===Math.floor(W*dpr)) return;
       W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       fws.forEach((f) => place(f));
     }
@@ -303,17 +304,26 @@
       const f = { i, item: it, shape: it.shape, color: T.inks[it.ink].css, color2: T.inks[(it.ink + 1) % T.inks.length].css, sx: from.x, sy: from.y, born: performance.now() + delay, dur: 950, rnd,
         R0: (T.R || 44) * scale * (0.88 + 0.24 * rnd[7]), data: {} };
       f.at = (u) => { u = clamp(u); const e = 1 - Math.pow(1 - u, 2.4); return [f.sx + (f.tx - f.sx) * Math.pow(e, 1.8), f.sy + (f.ty - f.sy) * e]; };
-      place(f); fws.push(f);
+      place(f); fws.push(f); wakeFrame();
     }
     // 没有烟花时不重画画布：画布一变，整片带滤镜的版画都要重新合成，手机上会很卡
-    let dirty = true;
+    let dirty = false, pendingFrame = 0;
+    function wakeFrame() {
+      if (!pendingFrame) pendingFrame = requestAnimationFrame(frame);
+    }
     // 炸开时画面一震。用 Web Animations 直接动，不用强制整页重新排版（那会在炸开那一帧卡一下）
     const frameEl = stage.querySelector('.frame');
     function shake() {
       if (frameEl && frameEl.animate) frameEl.animate([{ transform: 'none' }, { transform: 'translate(1.5px, 2px)', offset: 0.2 }, { transform: 'translate(-1px, -1px)', offset: 0.5 }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
     }
     function frame(now) {
-      if (!fws.length) { if (dirty) { ctx.clearRect(0, 0, W, H); dirty = false; } requestAnimationFrame(frame); return; }
+      pendingFrame = 0;
+      if (!fws.length) {
+        if (dirty) { ctx.clearRect(0, 0, W, H); dirty = false; }
+        return;
+      }
+      // A single still frame is enough while the recipient is reading.
+      if (T.depot && !$('#cardWrap').hidden && !fws.some(f=>f.out)) return;
       dirty = true;
       ctx.clearRect(0, 0, W, H);
       const t = now / 1000;
@@ -327,10 +337,18 @@
         if (!f.started) { f.started = true; whoosh(f.dur / 1000); const g = tubesEl.querySelector(`.tube[data-i="${T.depot ? f.i : f.i % MAX}"]`); if (g) { g.classList.add('fired'); setTimeout(() => g.classList.add('spent'), 500); } if (T.depot) { const d = $(`#depotRow .dp[data-i="${f.i}"]`); if (d) { d.classList.remove('out'); d.classList.add('done'); } } }
         const q = Math.min(p, 1), [rx, ry] = f.at(q);
         T.rocket(ctx, f, q, rx, ry, f.at);
-        // 炸开后先让满开的烟花完整停留，2.3 秒后（开始往下坠时）祝福卡才落下
-        if (p >= 1) { f.burst = f.born + f.dur; if (f.auto) setTimeout(() => { if (fws.includes(f)) openCard(f.i); }, 2300); boom(); buzz(25); shake(); }
+        if (p >= 1) {
+          f.burst = f.born + f.dur;
+          // Sync the card to launch time even if the burst frame arrived late.
+          // Paint the first bloom on this frame, without an extra frame of delay.
+          T.bloom(ctx, f, Math.max(.02,(now-f.burst)/1000), t);
+          if (f.auto) setTimeout(() => {
+            if (fws.includes(f) && !f.out && $('#cardWrap').hidden) openCard(f.i);
+          }, Math.max(850, f.burst + 1800 - performance.now()));
+          boom(); buzz(25); shake();
+        }
       }
-      requestAnimationFrame(frame);
+      wakeFrame();
     }
 
     // ---------- 状态刷新 ----------
@@ -351,7 +369,7 @@
     (function loop() { if (!st.after) tick(); const ms = T.target() - T.now(); setTimeout(loop, ms > 0 ? (ms % 1000) + 8 : 1000); })();
 
     function open() {
-      fws.length = 0; st.busy = false; st.onPad = null; st.armed = false; $('#nametag').hidden = true; if (T.depot) $('#depotSheet').hidden = true; $('#cardWrap').hidden = true; $('#sheetWrap').hidden = true;
+      fws.length = 0; if (dirty) wakeFrame(); st.busy = false; st.onPad = null; st.armed = false; $('#nametag').hidden = true; if (T.depot) $('#depotSheet').hidden = true; $('#cardWrap').hidden = true; $('#sheetWrap').hidden = true;
       stage.classList.toggle('is-after', st.after);
       st.items.forEach((it) => delete it.fresh);
       renderTubes(false); tick();
@@ -433,6 +451,7 @@
       // 只是重看一支已放的（或朋友看自己那支）：关掉卡片就好，别动发射台上待命的筒
       if (!st.busy) return tick();
       const now = performance.now(); fws.forEach((f) => { if (!f.out) f.out = now; });
+      wakeFrame();
       if (st.onPad != null && st.items[st.onPad] && !st.items[st.onPad].opened) { st.items[st.onPad].opened = true; if (T.opened) T.opened(st.items[st.onPad]); }
       setTimeout(() => {
         for (let k = fws.length - 1; k >= 0; k--) if (fws[k].out) fws.splice(k, 1);
@@ -525,7 +544,7 @@
       flyIn(from, st.items.length - 1, () => { setPose('cheer', 1800); toast(said, 3600); }, () => { st.count = count; });
     }
     // 放进仓库：筒从面板里它原来的位置飞起，划一道弧落进仓库自己的格子，落地压扁一下再弹回
-    // 时间线：0–820ms 筒飞、仓库那格空着、按钮不变；落地压扁弹回 + 年兽欢呼；再过 0.4 秒“我的”出现、标题和按钮一起换，按钮轻轻弹一下
+    // 时间线：0–440ms 筒飞、仓库那格空着、按钮不变；落地压扁弹回 + 年兽欢呼；再过 0.13 秒“我的”出现、标题和按钮一起换，按钮轻轻弹一下
     function flyIn(from, i, onLand, onSettle) {
       const it = st.items[i];
       const settle = () => { if (it) delete it.landing; if (onSettle) onSettle(); renderTubes(); tick(); };
@@ -540,7 +559,7 @@
         { transform: `translate(${dx}px, ${dy}px) scale(${k})` },
         { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 90}px) scale(${k * 1.15}) rotate(-12deg)`, offset: 0.45 },
         { transform: 'none' },
-      ], { duration: 820, easing: 'cubic-bezier(.35, .05, .35, 1)' });
+      ], { duration: 440, easing: 'cubic-bezier(.35, .05, .35, 1)' });
       a.onfinish = a.oncancel = () => {
         fly.remove(); if (it) it.landing = 2; renderTubes(); // 落地：筒出现，名字先不出
         const a2 = $(`#depotRow .dp[data-i="${i}"] .dp-art`);
@@ -549,7 +568,7 @@
         setTimeout(() => {
           settle();
           const b = $('#mainBtn'); if (b.animate) b.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
-        }, 400);
+        }, 130);
       };
     }
     if (T.depot) { // 朋友只是把筒放进仓库，不会当场炸，所以点一下就行；“按住点燃”留给主人放烟花
@@ -583,13 +602,13 @@
     // 提示：年兽看得见时由年兽说（T.speak）；被面板/卡片挡住时才出一张纸条
     function toast(s, ms) { if (T.speak && T.speak(s, ms)) { $('#toast').hidden = true; return; } const el = $('#toast'); el.textContent = s; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (el.hidden = true), ms || 2400); }
     $('#mainBtn').addEventListener('click', () => {
-      if (st.busy || performance.now() - (st.ignitedAt || 0) < 800) return; // 刚按住点燃、松手时的那下点击不算
+      if (st.busy || (st.ignitedAt && performance.now() - st.ignitedAt < 800)) return; // 刚按住点燃、松手时的那下点击不算
       audio(); if (T.depot && st.armed) return;
       if (T.main && T.main(st) === false) return; // 页面自己处理：主人邀请朋友、朋友去开自己的夜空、首页开夜空
       openSheet();
     });
 
-    resize(); requestAnimationFrame(frame);
+    resize();
     // 页面拿到数据后调 load()；切语言后调 relabel()
     function load(d) {
       const changed = st.view !== d.view || st.after !== !!d.after;
