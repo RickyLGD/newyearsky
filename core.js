@@ -90,7 +90,7 @@
     if (!ac) { try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ac = new AC(); master = ac.createGain(); master.gain.value = 0.45; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.25; master.connect(lim).connect(ac.destination); } catch {ac=null;return null;} }
     if (ac.state === 'suspended'||ac.state==='interrupted') ac.resume().catch(()=>{});
     // 第一次有声音时，趁空闲先把噪声和回响备好，免得第一支烟花升空时卡一下
-    if (!audio.warm) { audio.warm = true; setTimeout(() => { try { noise(); space(); } catch (e) {} }, 30); }
+    if (!audio.warm) { audio.warm = true; setTimeout(() => { try { noise(); } catch (e) {} }, 30); }
     return ac;
   }
   // 噪声只生成一次（4 秒），每次播放都复用它，不在烟花炸开那一帧现算几万个随机数
@@ -118,20 +118,10 @@
     const o = ac.createOscillator(), og = ac.createGain(); o.frequency.setValueAtTime(190, at); o.frequency.exponentialRampToValueAtTime(85, at + 0.22); env(og, at, peak * 0.5, 0.002, Math.min(0.3, tail * 0.5)); o.connect(og).connect(master); o.start(at); o.stop(at + 0.4);
   }
   function thump(t) { bang(t, 0.3, 0.16); } // 地面发射的那一声：短，一下就收
-  // 升空：烟花哨子的尖啸“嗖——”。真实的哨音是一根管子里的药剂边烧边共鸣，音很尖很纯，
-  // 实测在 2～3 千赫；药剂越烧越短、空腔越来越长，再加上越飞越远，所以音高一路往下掉、音量渐弱。
+  // Keep just the original low launch thump and air, without the whistle.
   function whoosh(d = 0.95) {
     if (!audio()) return; const t = ac.currentTime; thump(t);
-    const t0 = t + 0.04, end = t + d, bp = ac.createBiquadFilter(), g = ac.createGain();
-    bp.type = 'bandpass'; bp.Q.value = 2.2; bp.frequency.setValueAtTime(3300, t0); bp.frequency.exponentialRampToValueAtTime(2000, end);
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.04); g.gain.exponentialRampToValueAtTime(0.11, t0 + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, end);
-    bp.connect(g); g.connect(master); g.connect(space());
-    const jit = ac.createOscillator(), jg = ac.createGain(); jit.type = 'sawtooth'; jit.frequency.value = 73; jg.gain.value = 22; jit.connect(jg); jit.start(t0); jit.stop(end + 0.02); // 一点毛刺，不是大颤音
-    [['sine', 1, 1], ['square', 1, 0.22], ['sine', 2, 0.3], ['sine', 3, 0.12]].forEach(([type, m, vol]) => {
-      const o = ac.createOscillator(), og = ac.createGain(); o.type = type; og.gain.value = vol;
-      o.frequency.setValueAtTime(3200 * m, t0); o.frequency.exponentialRampToValueAtTime(1900 * m, end); jg.connect(o.frequency);
-      o.connect(og); og.connect(m === 1 ? bp : g); o.start(t0); o.stop(end + 0.02);
-    });
+    const t0=t+.04,end=t+d;
     const n = noise(d), f = ac.createBiquadFilter(), ng = ac.createGain(); f.type = 'bandpass'; f.Q.value = 0.8;
     f.frequency.setValueAtTime(2600, t0); f.frequency.exponentialRampToValueAtTime(1100, end);
     ng.gain.setValueAtTime(0.0001, t0); ng.gain.exponentialRampToValueAtTime(0.05, t0 + 0.15); ng.gain.exponentialRampToValueAtTime(0.0001, end);
@@ -141,19 +131,10 @@
   // 没有噼啪、没有另加的回响——录音里的单发烟花就是这样干净的一声。
   function boom() {
     if (!audio()) return; const t = ac.currentTime + 0.05, R = Math.random;
-    bang(t, 1, 1.9 + R() * 0.3);
+    bang(t, .45, 1.9 + R() * 0.3);
   }
   let sizzle;
-  function fizz(on) { if (on) { if (!audio()) return; const n = noise(3), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'highpass'; f.frequency.value = 3200; g.gain.value = 0.05; n.loop = true; n.connect(f).connect(g).connect(master); n.start(); sizzle = n; } else if (sizzle) { try { sizzle.stop(); } catch (e) {} sizzle = null; } }
-  // 点夜空里的小东西时的轻声：云“啵”一下往下弯，灯笼和孔明灯像风铃，窗户只保留明暗变化
-  function pip(kind) {
-    if (!audio()) return; const t = ac.currentTime + 0.01;
-    const tone = (f0, f1, type, peak, dur, at = 0) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + at + dur * 0.6);
-      g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(peak, t + at + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t + at + dur); o.connect(g).connect(master); o.start(t + at); o.stop(t + at + dur + 0.02); };
-    if (kind === 'cloud') { tone(330, 190, 'sine', 0.16, 0.26); tone(660, 380, 'sine', 0.04, 0.18); }
-    else if (kind === 'lamp') { const f = 1046 * Math.pow(2, (Math.floor(Math.random() * 5) * 2) / 12); tone(f, 0, 'triangle', 0.06, 0.5); tone(f * 2.01, 0, 'sine', 0.025, 0.35, 0.01); }
-    else if (kind === 'kongming') { tone(1568, 0, 'sine', 0.045, 0.6); tone(2093, 0, 'sine', 0.025, 0.5, 0.06); }
-  }
+  function fizz(on) { if (on) { if (!audio()) return; const n = noise(3), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'highpass'; f.frequency.value = 3200; g.gain.value = 0.016; n.loop = true; n.connect(f).connect(g).connect(master); n.start(); sizzle = n; } else if (sizzle) { try { sizzle.stop(); } catch (e) {} sizzle = null; } }
   let touched = false;
   addEventListener('pointerdown', () => (touched = true), { capture: true });
   function buzz(p) { if (!touched) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
@@ -163,7 +144,7 @@
   const sound=window.installSkySound?.(()=>{audio();return ac&&{ctx:ac,bus:master};});
   window.Sky.cue = (kind,i) => sound?.cue(kind,i);
   window.Sky.mute = (v) => { soundOn = !v; sound?.block(v); }; // 测试时 ?mute=1 关声音
-  window.Sky.pip = pip; window.Sky.buzz = (p) => buzz(p);
+  window.Sky.buzz = (p) => buzz(p);
   window.startSky = function (T) {
     const $ = (s) => document.querySelector(s);
     const stage = $('#stage'), cv = $('#fx'), ctx = cv.getContext('2d');
@@ -412,7 +393,6 @@
 
     // ---------- 点天上的烟花看祝福 ----------
     function openCard(i) {
-      sound?.cue("letter");
       const it = st.items[i], can = st.view === 'owner' || it.mine;
       $('#cardBody').innerHTML = T.card(it, can, T.inks[it.ink]);
       // 刚放完的这支是“收下祝福”；重看已放的、朋友看自己写的，只是“收起”
@@ -431,7 +411,6 @@
     // 全放完：一张写满署名的收尾卡，和祝福卡同一个位置
     function openFinale() {
       if (!T.finale || !st.items.length || st.view !== 'owner') return;
-      sound?.cue('finale');
       $('#cardBody').innerHTML = T.finale(st.items); const cb = $('#cardClose'); cb.dataset.t = 'close'; cb.textContent = t('close');
       const w = $('#cardWrap'); w.classList.remove('fresh'); w.classList.add('finale'); w.hidden = false; buzz(15); tick();
       // 每页第一次打开收尾卡：划过三颗流星（不放烟花，也不放一群孔明灯）
@@ -473,7 +452,7 @@
         if (f.burst) { f.flash = performance.now(); tg.classList.remove('fired'); void tg.getBoundingClientRect(); tg.classList.add('fired'); return void setTimeout(() => openCard(i), 380); }
         return; }
       const hit = document.elementsFromPoint(e.clientX, e.clientY).some((el) => el.closest && el.closest('.nian'));
-      if (hit) { sound?.cue("nian"); document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('boing'); void n.getBoundingClientRect(); n.classList.add('boing'); }); buzz(10); }
+      if (hit) { document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('boing'); void n.getBoundingClientRect(); n.classList.add('boing'); }); buzz(10); }
     });
 
     // ---------- 朋友放烟花 ----------
@@ -557,7 +536,7 @@
         fly.remove(); if (it) it.landing = 2; renderTubes(); // 落地：筒出现，名字先不出
         const a2 = $(`#depotRow .dp[data-i="${i}"] .dp-art`);
         if (a2 && a2.animate) a2.animate([{ transform: 'scale(1.12, .84)' }, { transform: 'scale(.94, 1.08)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
-        sound?.cue('land'); buzz(20); if (onLand) onLand();
+        buzz(20); if (onLand) onLand();
         setTimeout(() => {
           settle();
           const b = $('#mainBtn'); if (b.animate) b.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });

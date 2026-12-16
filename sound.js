@@ -2,9 +2,9 @@
 window.installSkySound = function (getGraph) {
   const button=document.getElementById('soundBtn');
   const key='nys.sound', forced=new URLSearchParams(location.search).has('mute');
-  let mode=0, ctx, bus, bed, music, loading=false, retry=0, duckUntil=0;
-  let pet=0, lastPet=-1, lastClick=-1, blocked=forced;
-  try { mode=[0,1,2][Number(localStorage.getItem(key))]||0; } catch {}
+  let mode=1, ctx, bus, bed, music, loading=false, retry=0, duckUntil=0;
+  let lastClick=-1, blocked=forced;
+  try { mode=localStorage.getItem(key)==='2'?2:1; } catch {}
   const enabled=()=>!blocked && mode!==2 && !document.hidden;
   const label=()=>{
     const en=document.documentElement.lang.startsWith('en');
@@ -19,8 +19,8 @@ window.installSkySound = function (getGraph) {
   function volume(){
     if(!bed)return;
     const t=ctx.currentTime,g=bed.gain;
-    g.cancelScheduledValues(t);g.setTargetAtTime((!enabled() || mode || t<duckUntil) ? 0 : .32,t,.055);
-    if(enabled()&&!mode&&duckUntil>t)g.setTargetAtTime(.32,duckUntil,.58);
+    g.cancelScheduledValues(t);g.setTargetAtTime((!enabled() || mode || t<duckUntil) ? 0 : .14,t,.055);
+    if(enabled()&&!mode&&duckUntil>t)g.setTargetAtTime(.14,duckUntil,.58);
   }
   async function score(){
     if(loading||music||mode||!enabled()||Date.now()<retry)return;
@@ -55,17 +55,17 @@ window.installSkySound = function (getGraph) {
   }
   button.onclick=()=>{
     if(forced)return;
-    if(!ctx&&!mode&&!blocked){cue('invite');return;}
+    if(!ctx&&!mode&&!blocked){wake();return;}
     mode=blocked?0:(mode+1)%3;blocked=false;
     try{localStorage.setItem(key,mode)}catch{}
-    update();if(enabled())cue('tap');
+    update();if(enabled())wake();
   };
   if(forced)button.disabled=true;
   document.addEventListener('visibilitychange',update);
   window.addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{});});
   window.addEventListener('pageshow',update);
   // Decode once, independently of the much larger background track.
-  let bank, pending, turn=0, currentLion;
+  let bank, pending;
   function prepare(){
     if(!pending){
       const bytes=Uint8Array.from(atob(window.skyFoley.audio),c=>c.charCodeAt(0));
@@ -74,56 +74,26 @@ window.installSkySound = function (getGraph) {
     }
     return pending;
   }
-  function cue(kind,i=0){
+  function cue(kind){
+    if(kind!=='launch'&&kind!=='seal')return;
     if(!wake())return;
     const t=ctx.currentTime;
-    if(kind==='launch'){
-      if(currentLion)currentLion.stop();
-      duckUntil=t+3.7;volume();return;
-    }
-    if(t<duckUntil)return;
-    const petTap=kind==='nian';
-    if(petTap && t-lastPet<.7)return;
-    if(petTap)lastPet=t;
-    const rapid=t-lastClick<.2;
-    if(t-lastClick<.065&&!petTap)return;
+    if(kind==='launch'){duckUntil=t+3.7;volume();return;}
+    if(t<duckUntil||t-lastClick<.31)return;
     lastClick=t;
-    const wood=['wood1','wood2','wood3'];
-    const id=({friend:wood[i%3],wish:'wish',plan:'seal',seal:'box',letter:'page',
-      back:'paper',invite:'seal',land:'gong',finale:'lion',nian:'lion',cloud:'cloud'})[kind]||wood[turn++%3];
-    const play=()=>{
+    function play(){
       if(!bank||!enabled()||ctx.currentTime-t>.17||ctx.currentTime<duckUntil)return;
-      let [start,len]=window.skyFoley.marks[id];
       const src=ctx.createBufferSource(),amp=ctx.createGain(),now=ctx.currentTime;
       src.buffer=bank;
-      if(id==='lion'){
-        if(currentLion)currentLion.stop();
-        currentLion=src;
-        src.onended=()=>{if(currentLion===src)currentLion=null};
-        if(petTap){start+=[0,1.12,2.23][pet++%3];len=.62;}
-        else {duckUntil=now+len-.15;volume();}
-      }
-      const gain=(rapid ? .52 : 1)*(id==='lion' ? .46 : id==='gong' ? .44 : .63);
-      amp.gain.setValueAtTime(gain,now);
-      amp.gain.setValueAtTime(gain,now+len-.055);
-      amp.gain.linearRampToValueAtTime(0,now+len);
-      src.connect(amp).connect(bus);src.start(now,start,len);
-    };
+      amp.gain.setValueAtTime(.63,now);
+      amp.gain.setValueAtTime(.63,now+.235);
+      amp.gain.linearRampToValueAtTime(0,now+.29);
+      src.connect(amp).connect(bus);src.start(now);
+    }
     if(bank)play();else prepare().then(play);
   }
-  // Capture before the question replaces its controls. Never count a scene tap twice.
   document.addEventListener('click',e=>{
-    const b=e.target.closest('button,a,.sheet-wrap,.wx-guide,.ink-sw,.shape-sw');
-    if(e.target.closest('[data-tap="win"]'))return;
-    if(b===button||b?.closest('#guide,#mockDev,#devBar'))return;
-    wake();
-    if(!b||b.disabled||b.matches('[data-ans],.depot-finale')||b.id==='mainBtn'&&document.querySelector('.stage.arming'))return;
-    if(b.matches('.sheet-wrap')&&b!==e.target)return;
-    if(b.matches('[data-close],.sheet-close,#sgBack,#sgExit,#cardClose,#dsClose,[data-edit],.sheet-wrap,.wx-guide'))cue('back');
-    else if(b.matches('#sgInvite,#sgReport,#shareBtn,#copyShare,#copyMini,#createBtn,#sgSend,#fuse'))cue('invite');
-    else if(b.matches('.dp'))cue('seal');
-    else if(b.matches('.ink-sw,.shape-sw'))cue('friend',Number(b.dataset.i||2)%6);
-    else cue('tap');
+    if(e.target.closest('.dp:not(:disabled)'))cue('seal');
   },true);
   return {cue,enabled,block(v){blocked=forced||v;update();}};
 };
