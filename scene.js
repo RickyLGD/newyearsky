@@ -56,7 +56,7 @@ SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪�
     const t = e.target.closest && e.target.closest('[data-tap]'); if (!t) return;
     if (!document.getElementById('cardWrap').hidden) return; // 祝福卡开着时不抢戏
     const kind = t.dataset.tap, id = t.dataset.id, svg = t.ownerSVGElement, fills = svg.querySelector('.fills');
-    if (kind === 'cloud') { replay(both(id), 'boing'); fx('cloud', 10); }
+    if (kind === 'cloud') { replay(both(id), 'boing'); Sky.cue('cloud'); Sky.buzz(10); }
     else if (kind === 'lamp') {
       const n = +t.dataset.n; replay(both(id), 'swing'); fx('lamp', 8);
       // 绳子连着：左右邻居晚一点、轻一点地跟着晃

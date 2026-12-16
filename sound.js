@@ -64,66 +64,52 @@ window.installSkySound = function (getGraph) {
   document.addEventListener('visibilitychange',update);
   window.addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{});});
   window.addEventListener('pageshow',update);
-  function note(f,delay,amp,duration,end=f,bright=false){
-    const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+.006+delay;
-    o.type=bright?'triangle':'sine';
-    o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+duration*.5);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+.005);
-    g.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    o.connect(g).connect(bus);o.start(t);o.stop(t+duration+.01);
-  }
-  // A short version of the hanging lantern's triangle + slightly sharp octave.
-  // Different strikes share the same key as the score. No pitch sweep or hard cutoff.
-  const bellScale=[783.99,880,987.77,1174.66,1318.51,1567.98];
-  const turns=[0,2,1,3,2,0,1,2];
-  let strike=0;
-  function bell(index,delay=0,gain=1,tail=.23){
-    const f=bellScale[index]*(1+(Math.random()-.5)*.004);
-    note(f,delay,.072*gain,tail,f,true);
-    note(f*2.01,delay+.007,.026*gain,tail*.71);
-    note(f*.5,delay,.045*gain,.083);
-  }
-  let paper;
-  function fold(){
-    if(!paper){
-      paper=ctx.createBuffer(1,Math.round(ctx.sampleRate*.18),ctx.sampleRate);
-      const ch=paper.getChannelData(0);
-      for(let i=0;i<ch.length;i++){
-        const u=i/ch.length;
-        ch[i]=(Math.random()*2-1)*(.14*Math.sin(Math.PI*u)**2+.09*Math.exp(-120*(u-.23)**2))*(.65+.35*Math.sin(47*u));
-      }
+  // Decode once, independently of the much larger background track.
+  let bank, pending, turn=0, currentLion;
+  function prepare(){
+    if(!pending){
+      const bytes=Uint8Array.from(atob(window.skyFoley.audio),c=>c.charCodeAt(0));
+      pending=new Promise((ok,fail)=>ctx.decodeAudioData(bytes.buffer,ok,fail))
+        .then(b=>bank=b).catch(()=>{pending=null});
     }
-    const s=ctx.createBufferSource(),f=ctx.createBiquadFilter();
-    f.type='bandpass';f.frequency.value=1860;s.buffer=paper;s.connect(f).connect(bus);s.start();
+    return pending;
   }
-  const scale=[392,440,494,587.33,659.25,784,880,988,1174.66];
   function cue(kind,i=0){
     if(!wake())return;
     const t=ctx.currentTime;
-    if(kind==='launch'){duckUntil=t+3.7;volume();return;}
-    if(kind==='nian'){
-      if(t-lastPet<.13)return;
-      lastPet=t;
-      const line=[[0,3],[2,4,3],[3,5],[5,4,3,0]][pet++%4];
-      note(168,0,.22,.19,90);
-      line.forEach((k,j)=>{const f=scale[k];note(f*.82,j*.102,.205,.265,f);note(f*2,j*.102,.04,.175,f*2.05,true);});
-      return;
+    if(kind==='launch'){
+      if(currentLion)currentLion.stop();
+      duckUntil=t+3.7;volume();return;
     }
-    if(kind==='letter'||kind==='finale'||kind==='back')fold();
-    if(kind==='letter'){bell(2,.07,.84,.4);bell(4,.19,.7,.42);return;}
-    if(kind==='finale'||kind==='land'){[0,2,3,5].forEach((k,j)=>bell(k,j*.085,1,.41));return;}
-    if(t<duckUntil||t-lastClick<.058)return;
-    const quick=t-lastClick<.2;
+    if(t<duckUntil)return;
+    const petTap=kind==='nian';
+    if(petTap && t-lastPet<.7)return;
+    if(petTap)lastPet=t;
+    const rapid=t-lastClick<.2;
+    if(t-lastClick<.065&&!petTap)return;
     lastClick=t;
-    const level=quick ? .64 : 1;
-    const pitch=turns[strike++%turns.length];
-    if(kind==='back'){bell(0,.015,.67*level,.16);return;}
-    if(kind==='seal'){bell(1,0,level,.18);return;}
-    if(kind==='friend'){bell([0,1,2,0,2,1][i],0,level,.26);return;}
-    if(kind==='wish'){bell([2,3,4,2,3,4][i],0,level,.39);return;}
-    if(kind==='plan'){bell([1,2,3,1,2,3][i],0,level,.27);if(!quick)bell(5,.086,.76,.38);return;}
-    if(kind==='invite'){bell(2,0,level);if(!quick)bell(3,.079,.86,.33);return;}
-    bell(pitch,0,level,quick ? .14 : .225);
+    const wood=['wood1','wood2','wood3'];
+    const id=({friend:wood[i%3],wish:'wish',plan:'seal',seal:'box',letter:'page',
+      back:'paper',invite:'seal',land:'gong',finale:'lion',nian:'lion',cloud:'cloud'})[kind]||wood[turn++%3];
+    const play=()=>{
+      if(!bank||!enabled()||ctx.currentTime-t>.17||ctx.currentTime<duckUntil)return;
+      let [start,len]=window.skyFoley.marks[id];
+      const src=ctx.createBufferSource(),amp=ctx.createGain(),now=ctx.currentTime;
+      src.buffer=bank;
+      if(id==='lion'){
+        if(currentLion)currentLion.stop();
+        currentLion=src;
+        src.onended=()=>{if(currentLion===src)currentLion=null};
+        if(petTap){start+=[0,1.12,2.23][pet++%3];len=.62;}
+        else {duckUntil=now+len-.15;volume();}
+      }
+      const gain=(rapid ? .52 : 1)*(id==='lion' ? .46 : id==='gong' ? .44 : .63);
+      amp.gain.setValueAtTime(gain,now);
+      amp.gain.setValueAtTime(gain,now+len-.055);
+      amp.gain.linearRampToValueAtTime(0,now+len);
+      src.connect(amp).connect(bus);src.start(now,start,len);
+    };
+    if(bank)play();else prepare().then(play);
   }
   // Capture before the question replaces its controls. Never count a scene tap twice.
   document.addEventListener('click',e=>{
