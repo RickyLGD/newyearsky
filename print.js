@@ -56,16 +56,61 @@
     const code = window.qrcode(0, 'M');
     code.addData(link.href);
     code.make();
-    const n = code.getModuleCount(), unit = Math.floor(272 / (n + 8)), d = Math.floor(n * unit / 2);
-    c.fillStyle = '#fff';
-    c.fillRect(744, 1116, 272, 272);
+    const n = code.getModuleCount(), unit = Math.floor(369 / (n + 8)), d = Math.floor(n * unit / 2);
+    c.fillStyle = '#f2e6ce';
+    c.fillRect(76, 1459, 369, 369);
     c.fillStyle = ink;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      if (code.isDark(y, x)) c.fillRect(880 - d + unit*x, 1252 - d + unit*y, unit, unit);
+      if (code.isDark(y, x)) c.fillRect(260 - d + unit*x, 1644 - d + unit*y, unit, unit);
     }
   }
+  function invitation(owner,url,art,en){
+    const canvas=document.createElement('canvas');
+    canvas.width=1080;canvas.height=1920;
+    const c=canvas.getContext('2d');
+    c.drawImage(art,0,0);
+    const paperColor='#f2e6ce', vermilion='#d8402b';
+    function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
+    function line(str,x,y,size,max,color,font=family,align='left'){
+      c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';
+      c.font='700 '+size+'px '+font;c.fillText(str,x,y,max);
+    }
+    // Replace only the variable portion of the printed nameplate.
+    rect(117,238,74,139,vermilion);
+    const name=Array.from((owner||'我').trim());
+    if(!en&&name.length<=2){
+      name.forEach((z,i)=>line(z,154,name.length===1?307:277+65*i,46,62,paperColor,heading,'center'));
+    }else{
+      rect(117,238,74,480,vermilion);
+      const suffix=en?'': '的跨年夜空', latin=/^[\x20-\x7e]+$/.test(owner)||en;
+      const step=Math.min(65,470/(latin?8:name.length+5));
+      if(latin){
+        c.save();c.translate(154,en?478:316);c.rotate(Math.PI/2);
+        line(en?owner+"'s New Year Sky":owner,0,0,43,en?445:143,paperColor,heading,'center');c.restore();
+      }
+      const chars=Array.from(latin?suffix:owner+suffix);
+      chars.forEach((ch,i)=>line(ch,154,latin?414+i*65:478+(i-(chars.length-1)/2)*step,Math.min(46,step*.9),62,paperColor,heading,'center'));
+    }
+    rect(76,1459,369,369,paperColor);
+    if(window.NYS_CONFIG?.mock){
+      rect(136,1521,248,248,vermilion);
+      c.strokeStyle=paperColor;c.lineWidth=4;c.strokeRect(146,1531,228,228);
+      Array.from(en?'DEMO':'仅供预览').forEach((z,i)=>line(z,208+i%2*103,1596+Math.floor(i/2)*103,81,92,paperColor,heading,'center'));
+    }else qr(c,url);
+    rect(456,1717,553,66,paperColor);
+    line('三道选择题  ·  可匿名  ·  免打字',469,1751,33,510,ink);
+    if(en){
+      rect(288,70,502,102,paperColor);line('JANUARY 1, 2027',540,122,42,460,vermilion,family,'center');
+      rect(65,1140,950,265,paperColor);
+      line('Light a firework',540,1212,86,865,ink,heading,'center');
+      line('in my sky',540,1332,109,840,vermilion,heading,'center');
+      rect(456,1467,556,318,paperColor);
+      ['Scan to leave a wish','I’ll open it at midnight','Beijing time · January 1','Three picks · No typing'].forEach((s,i)=>line(s,469,1525+i*76,i?39:49,521,i===2?vermilion:ink));
+    }
+    return canvas;
+  }
   function paint({owner, url, results}, en, images, counts) {
-    const mock = window.NYS_CONFIG?.mock;
+    if(!results)return invitation(owner,url,images[0],en);
     const canvas = document.createElement('canvas');
     canvas.width = 1080; canvas.height = 1440;
     const c = canvas.getContext('2d');
@@ -106,10 +151,6 @@
       type(names.length?txt('朋友眼中的我',"Through my friends’ eyes"):txt('我的跨年纪念','A midnight keepsake'),540,1178,43,920,red,'center');
       type(names.join('  ·  ')||txt('愿明年还能一起看烟花','Until the next New Year'),540,1280,68,950,ink,'center');
       type(counts?txt('共收到 '+results.count+' 束烟花',results.count+' fireworks'):txt('二〇二七 · 元旦','January 1, 2027'),540,1370,36,900,ink,'center');
-    }else{
-      type(txt('给我留一束烟花吧','Leave me a firework'),73,1202,66,640,ink);
-      type(txt('选三次，零点一起看。','Three picks. Open at midnight.'),77,1293,43,635,ink);
-      type(mock?txt('二〇二七 · 元旦','January 1, 2027'):txt('长按识别二维码 · 北京时间','Scan to join · Beijing time'),78,1370,33,630,red);
     }
     // Small repeating paper tile in lieu of a full 1.55M-pixel canvas readback.
     const tile=document.createElement('canvas');tile.width=tile.height=197;
@@ -120,14 +161,6 @@
       r.data[j+3]=v?Math.floor(140*random()):Math.floor(24*random());
     }
     tc.putImageData(r,0,0);c.fillStyle=c.createPattern(tile,'repeat');c.fillRect(0,0,1080,1440);
-    if(!results&&!mock)qr(c,url);
-    if(!results&&mock){
-      c.save();c.translate(883,1250);c.rotate(.045);
-      box(-95,-95,190,190,red);c.strokeStyle=paper;c.lineWidth=4;c.strokeRect(-85,-85,170,170);
-      const stamps=en?['D','E','M','O']:['仅','供','预','览'];
-      stamps.forEach((z,i)=>type(z,-37+i%2*74,-12+Math.floor(i/2)*74,64,66,paper,'center'));
-      c.restore();
-    }
     return canvas;
 
   }
@@ -145,6 +178,7 @@
     hint.setAttribute('aria-live','polite');
     const img=new Image();
     img.style.cssText='height:auto;width:min(100%,53vh,460px);user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default;pointer-events:auto';
+    if(!report)img.style.width='min(100%,45vh,420px)';
     img.alt=report?txt('跨年纪念','Keepsake'):txt('跨年邀请','Invitation');
     dlg.setAttribute('aria-label',img.alt);
     const row=document.createElement('div');
@@ -165,7 +199,7 @@
     if(dlg.showModal) dlg.showModal(); else dlg.style.display='block';
     try {
       const motif=data.results?.blooms?.[0]||'yuan';
-      const images=await Promise.all([woodblock(),loadImage(`fw/${motif}.png`),loadImage('nian.webp'),!report&&!window.NYS_CONFIG?.mock?loadQR():null]);
+      const images=!report?await Promise.all([loadImage('invite.webp'),window.NYS_CONFIG?.mock?null:loadQR()]):await Promise.all([woodblock(),loadImage(`fw/${motif}.png`),loadImage('nian.webp')]);
       if(!dlg.isConnected) return;
       const showTraits=document.createElement('input');
       showTraits.type='checkbox';

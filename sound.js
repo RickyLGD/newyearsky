@@ -1,4 +1,4 @@
-// 迎春锣鼓 • one shared AudioContext, one looping source, no animation loop.
+// Chinese New Year — StockMusic • one shared AudioContext, one looping source, no animation loop.
 window.installSkySound = function (getGraph) {
   const button=document.getElementById('soundBtn');
   const key='nys.sound', forced=new URLSearchParams(location.search).has('mute');
@@ -8,7 +8,7 @@ window.installSkySound = function (getGraph) {
   const enabled=()=>!blocked && mode!==2 && !document.hidden;
   const label=()=>{
     const en=document.documentElement.lang.startsWith('en');
-    const labels=en?['Music and sounds · tap for sounds only','Sounds only · tap to mute','Muted · tap for music and sounds']:['音乐和音效，点按只保留音效','仅音效，点按静音','静音，点按开启音乐和音效'];
+    const labels=en?['Music and sounds · tap to mute','Sounds only · tap for music','Muted · tap for sounds only']:['音乐和音效，点按静音','仅音效，点按播放音乐','静音，点按只开启音效'];
     const m=blocked?2:mode;
     if(!ctx&&m===0)labels[0]=en?'Play music and sounds':'点按播放音乐和音效';
     button.dataset.mix=m;
@@ -26,7 +26,7 @@ window.installSkySound = function (getGraph) {
     if(loading||music||mode||!enabled()||Date.now()<retry)return;
     loading=true;
     try {
-      const response=await fetch('lantern.mp3?v=9',{priority:'low'});
+      const response=await fetch('lantern.mp3?v=182996',{priority:'low'});
       if(!response.ok)throw Error('music');
       const data=await response.arrayBuffer();
       const buffer=await new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail));
@@ -56,7 +56,7 @@ window.installSkySound = function (getGraph) {
   button.onclick=()=>{
     if(forced)return;
     if(!ctx&&!mode&&!blocked){wake();return;}
-    mode=blocked?0:(mode+1)%3;blocked=false;
+    mode=blocked?0:[2,0,1][mode];blocked=false;
     try{localStorage.setItem(key,mode)}catch{}
     update();if(enabled())wake();
   };
