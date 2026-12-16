@@ -391,7 +391,7 @@
         if (!st.after) { sealed(i); return toast(t(T.now() >= T.target() ? 'sayUnsealing' : 'waitZero')); } // 本机已到零点、后台还没回话：说“正在解封”
         if (st.busy) return;
         if (it.opened) return openCard(i); // 放过的不再重放，只把祝福重新拿出来看
-        st.onPad = i; st.armed = true; fws.length = 0; renderTubes(); tick(); showTag(i, true); buzz(12);
+        T.warmBloom?.(it,i); st.onPad = i; st.armed = true; fws.length = 0; renderTubes(); tick(); showTag(i, true); buzz(12);
         return;
       }
       if (fws.some((x) => x.i === i)) return;

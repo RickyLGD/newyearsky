@@ -83,6 +83,10 @@
     return { error: 'network' };
   }
 
+  // Overlap the first read with building the scene and controls. Never race writes.
+  const readSky=(id,key)=>rpc('nys_get_sky',{p_id:id,p_owner_key:key,p_friend_key:key?null:friendKey});
+  let pending=skyId?{id:skyId,time:Date.now(),promise:readSky(skyId,store.get('owner.'+skyId))}:null;
+
   // ---------- 状态 ----------
   // sawCount：这台设备在主人/朋友视角下陪着数过倒数（零点前至少跳过一次），零点才演完整版；cheerUntil：大印章盖着时年兽只跳不说
   const app = { mode: skyId ? 'loading' : 'landing', data: null, offset: 0, rtt: Infinity, unlockAt: DEFAULT_UNLOCK, isTest: false, sawCount: false, zeroAt: 0, cheerUntil: 0 };
@@ -159,10 +163,10 @@
     inkIcon: (k, i) => `<img src="tubes/${TUBE_KIND[i]}.png?v=2" width="30" height="63" alt="">`,
     sky: (st) => (st.after ? { x0: 0.07, x1: 0.93, y0: 0.15, y1: 0.61 } : { x0: 0.15, x1: 0.85, y0: 0.33, y1: 0.67 }), R: 132, maxTubes: 16, depotFit: 7, pad: { x: 183, y: 608, s: 1.4, h: 39.6, top: 62 }, burstY: 0.25,
     // 花型缩略图：只放这一组的第一张，放大到一眼能认（同组另一张长得像）
-    shapeIcon: (s) => `<span class="sh-ic" aria-hidden="true"><img src="fw/${(FW_BY_SHAPE[s] || [])[0]}.png" alt=""></span>`,
+    shapeIcon: (s) => `<span class="sh-ic" aria-hidden="true"><img src="fw/${(FW_BY_SHAPE[s] || [])[0]}.webp" alt=""></span>`,
     tubeIcon: (it) => `<img src="tubes/${TUBE_KIND[it.ink % 5]}.png?v=2" width="23" height="48" alt="">`,
     slot: (i) => (i < 8 ? { x: 22 + i * 27, y: 618, s: 1.12, z: 1 } : { x: 35 + (i - 8) * 27, y: 613, s: 0.9, z: 0 }),
-    tube: (it, i) => TUBE(it, i), fuse: (p) => FUSE(p),
+    warmBloom, tube: (it, i) => TUBE(it, i), fuse: (p) => FUSE(p),
     rocket: WB.rocket, bloom: WB.bloom,
     card: (it, can, ink) => `<div class="c-top" style="background:${ink.css}">${esc(t('cardTop'))}</div><p class="c-msg">${can ? esc(it.msg) : esc(t('cardSecret'))}</p>${can ? `<p class="c-from">${esc(it.name)}<b>${esc(it.anon ? '贺' : [...it.name][0] || '贺')}</b></p>` : ''}`
       + (app.mode === 'friend' && it.mine ? `<p class="c-note">${esc(t('cardMineNote', { owner: app.data ? app.data.owner_name : '' }))}</p>` : ''),
@@ -286,8 +290,10 @@
   // quiet：后台定时刷新、切回页面时的刷新，失败了不打扰人；只有用户自己点的操作失败才提示
   async function refresh(quiet) {
     if (!skyId) return;
-    const ownerKey = store.get('owner.' + skyId), firstLoad = app.mode === 'loading', t0 = Date.now();
-    const r = await rpc('nys_get_sky', { p_id: skyId, p_owner_key: ownerKey, p_friend_key: ownerKey ? null : friendKey });
+    const ownerKey = store.get('owner.' + skyId), firstLoad = app.mode === 'loading';
+    const initial=pending?.id===skyId?pending:null;pending=null;
+    const t0=initial?.time??Date.now();
+    const r=await (initial?.promise??readSky(skyId,ownerKey));
     const t1 = Date.now();
     if (r.error === 'not_found') { sky.toast(t('notFound'), 3200); skyId = null; cleanUrl(); return landing(); }
     if (r.error) {
@@ -312,6 +318,10 @@
       (r.items || []).forEach((f) => { if (L.has(f.id) && !f.opened) rpc('nys_mark_opened', { p_id: skyId, p_owner_key: ownerKey, p_firework: f.id }); });
     }
     sky.load({ view: app.mode === 'owner' ? 'owner' : 'friend', owner: r.owner_name, count: r.count, after: r.unlocked, items });
+    if(r.unlocked && app.mode==='owner'){
+      const next=items.findIndex(it=>!it.opened);
+      if(next>=0)warmBloom(items[next],next);
+    }
     if (firstLoad) {
       if (window.NYS_TRACK) NYS_TRACK.set({ sky_id: skyId, role: app.mode });
       track('sky_view', { role: app.mode, unlocked: !!r.unlocked, count: r.count || 0, already_sent: !!r.mine, load_ms: t1 - t0, just_made: justMade });

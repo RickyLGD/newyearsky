@@ -26,7 +26,7 @@ window.installSkySound = function (getGraph) {
     if(loading||music||mode||!enabled()||Date.now()<retry)return;
     loading=true;
     try {
-      const response=await fetch('lantern.mp3');
+      const response=await fetch('lantern.mp3',{priority:'low'});
       if(!response.ok)throw Error('music');
       const data=await response.arrayBuffer();
       const buffer=await new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail));

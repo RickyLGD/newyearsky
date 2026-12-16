@@ -30,7 +30,7 @@ for (let x = 8; x < 366; x += 24) S += `<circle class="ink" cx="${x}" cy="638" r
 S += `<path class="f-red k" d="M155 618 v-6 h56 v6 Z"/><path class="f-ochre k thin" d="M163 612 v-4 h40 v4 Z"/>`;
 
 document.getElementById('frame').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice">${dbl(S)}</svg>`;
-document.getElementById('sprites').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice"><g id="tubes"></g><g transform="translate(303 625)"><g class="nian" data-pose="idle"><g class="n-bob"><image href="nian.png" x="-56" y="-118" width="112" height="117.5"/><g class="p-ears"><path d="M-46 -112 l-7 -11 M-58 -98 l-12 -5 M46 -112 l7 -11 M58 -98 l12 -5" fill="none" stroke="#e8a93a" stroke-width="4" stroke-linecap="round"/></g></g></g></g></svg>`;
+document.getElementById('sprites').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice"><g id="tubes"></g><g transform="translate(303 625)"><g class="nian" data-pose="idle"><g class="n-bob"><image href="nian.webp" x="-56" y="-118" width="112" height="117.5"/><g class="p-ears"><path d="M-46 -112 l-7 -11 M-58 -98 l-12 -5 M46 -112 l7 -11 M58 -98 l12 -5" fill="none" stroke="#e8a93a" stroke-width="4" stroke-linecap="round"/></g></g></g></g></svg>`;
 
 SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪烁的星：见 motion.js
 
@@ -38,7 +38,17 @@ SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪�
 // 每样东西在“套印”的两层（色块层 + 墨线层）里各有一份，用 data-id 找到两份一起动
 (() => {
   const frame = document.getElementById('frame'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const both = (id) => frame.querySelectorAll(`[data-id="${id}"]`);
+  // Keep the print filter on the background. The animated light cores
+  // live in the aligned sprite layer so they don't repaint the whole woodblock.
+  const lights=document.createElementNS('http://www.w3.org/2000/svg','g');
+  lights.setAttribute('transform','translate(1.3 1.1)');
+  lights.setAttribute('pointer-events','none');
+  frame.querySelectorAll('.fills .lamp').forEach(lamp=>{
+    const g=lamp.cloneNode(false);g.removeAttribute('data-tap');
+    g.append(lamp.querySelector('.lamp-glow'));lights.append(g);
+  });
+  document.querySelector('#sprites svg').prepend(lights);
+  const both = (id) => document.querySelectorAll(`#stage [data-id="${id}"]`);
   const replay = (els, cls) => els.forEach((e) => { e.classList.remove(cls); void e.getBoundingClientRect(); e.classList.add(cls); });
   const fx = (kind, ms) => { if (window.Sky && Sky.pip) { Sky.pip(kind); Sky.buzz(ms || 8); } };
   let winTimer;
@@ -66,7 +76,7 @@ SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪�
 function fitScene() {
   const fr = document.getElementById('frame').getBoundingClientRect(); if (!fr.width) return;
   const mode = fr.height / fr.width > 652 / 366 ? 'xMidYMax meet' : 'xMidYMax slice';
-  document.querySelectorAll('.scene').forEach((v) => v.setAttribute('preserveAspectRatio', mode));
+  document.querySelectorAll('.scene').forEach(v=>{if(v.getAttribute('preserveAspectRatio')!==mode)v.setAttribute('preserveAspectRatio',mode)});
   document.getElementById('stage').style.setProperty('--k', (fr.width / 366).toFixed(3));
 }
 fitScene(); addEventListener('resize', fitScene);
@@ -96,14 +106,19 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { cle
 const stageEl = document.getElementById('stage');
 stageEl.addEventListener('scroll', () => { if (stageEl.scrollTop || stageEl.scrollLeft) { stageEl.scrollTop = 0; stageEl.scrollLeft = 0; } }, { passive: true });
 // iOS 微信里收起键盘后页面常常卡在半截，顺手拉回顶上
-document.addEventListener('focusout', () => setTimeout(() => { if (!document.activeElement || !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { window.scrollTo(0, 0); fitKeyboard(); } }, 60));
+document.addEventListener('focusout', e => {if(e.target.matches('textarea,input'))setTimeout(() => { if (!document.activeElement || !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { window.scrollTo(0, 0); fitKeyboard(); } }, 60);});
 
 // ---------- 烟花画法：像盖上去的木版菊花 ----------
 const FW = {}, FW_ORIGIN = { yuan: [0.5, 0.5], liu: [0.5, 0.3], mei: [0.5, 0.5], huan: [0.5, 0.5], xingguang: [0.5, 0.5], caihong: [0.5, 0.18] }, FW_ORDER = ['yuan', 'mei', 'xingguang', 'liu', 'caihong', 'huan'];
 Object.keys(FW_ORIGIN).forEach((k) => { FW[k] = new Image(); });
-// 烟花图首屏用不到：等页面加载完再下载、提前解码（炸开那一帧不用现解图片），把带宽先让给年兽和筒子
-const loadFW = () => Object.keys(FW_ORIGIN).forEach((k) => { if (FW[k].src) return; FW[k].src = `fw/${k}.png`; if (FW[k].decode) FW[k].decode().catch(() => {}); });
-if (document.readyState === 'complete') setTimeout(loadFW, 300); else addEventListener('load', () => setTimeout(loadFW, 300), { once: true });
+// Only the selected tube needs a full-resolution print. Keep quiz previews separate.
+function warmBloom(it,i){
+  if(!it)return;
+  const k=it.bloom || (FW_BY_SHAPE[it.shape] ? FW_BY_SHAPE[it.shape][i%2] : FW_ORDER[i%FW_ORDER.length]);
+  const img=FW[k];
+  if(!img || (img.src && (!img.complete || img.naturalWidth)))return;
+  img.src=`fw/${k}.png`;img.decode?.().catch(()=>{});
+}
 const CHARS = ['元', '旦', '吉', '祥', '如', '意', '福', '喜'];
 function petal(ctx, th, r0, r1, w) { const c = Math.cos(th), s = Math.sin(th), m = (r0 + r1) / 2; ctx.moveTo(c * r0, s * r0); ctx.quadraticCurveTo(c * m + s * w, s * m - c * w, c * r1, s * r1); ctx.quadraticCurveTo(c * m - s * w, s * m + c * w, c * r0, s * r0); }
 const star4 = (ctx, x, y, r, rot = 0) => { for (let k = 0; k < 8; k++) { const th = rot - Math.PI / 2 + k * Math.PI / 4, rr = k % 2 ? r * 0.3 : r; k ? ctx.lineTo(x + Math.cos(th) * rr, y + Math.sin(th) * rr) : ctx.moveTo(x + Math.cos(th) * rr, y + Math.sin(th) * rr); } ctx.closePath(); };

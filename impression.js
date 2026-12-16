@@ -126,7 +126,7 @@ window.SkySigns = (() => {
   };
   // Two transparent 3x2 woodblock sheets. Wishes use the exact launch textures.
   function art(step,i){
-    if(step===1)return `<img class="sg-bloom" alt="" src="fw/${images[i]}.png">`;
+    if(step===1)return `<img class="sg-bloom" alt="" decoding="async" data-bloom="${i}">`;
     return `<span class="sg-print" aria-hidden="true" style="background-position:${i%3*50}% ${i<3?0:100}%"></span>`;
   }
   function mount({owner,submit,manual,track,close,initial=[],isOpen,save}){
@@ -174,8 +174,17 @@ window.SkySigns = (() => {
     stage.append(el,note,tube);
     const title=$('#sgTitle');
     title.classList.toggle('long-name',[...owner].length>7);
-    // Warm the promise sheet before the second choice is made.
-    const plans=new Image();plans.decoding='async';plans.src='promises.webp';
+    const thumb=i=>`fw/${images[i]}.webp`;
+    const warmWishes=()=>{
+      if(!el.isConnected)return;
+      pages[1].querySelectorAll('[data-bloom]:not([src])').forEach(img=>{
+        img.fetchPriority=step===1?'high':'low';img.src=thumb(+img.dataset.bloom);
+      });
+    };
+    const plans=new Image();plans.decoding='async';plans.fetchPriority='low';
+    const warmPlans=()=>{if(el.isConnected&&!plans.src)plans.src='promises.webp';};
+    const later=(fn)=>requestAnimationFrame(()=>requestAnimationFrame(fn));
+    if(step===0)later(warmWishes);
     stage.classList.add('choosing');
     fitScene();
     function placeMoon(){
@@ -205,6 +214,7 @@ window.SkySigns = (() => {
     }
     function draw(focus=true){
       const w=words(), done=step===3;
+      if(step===1){warmWishes();later(warmPlans);}
       const first=step===0&&!editing;
       $('#sgBack').hidden=first;
       $('#sgExit').hidden=!first;
@@ -241,7 +251,7 @@ window.SkySigns = (() => {
       tube.hidden=style==null;
       const motif=answers[1];
       if(motif!=null&&preview.dataset.motif!==String(motif)){
-        preview.src=`fw/${images[motif]}.png`;preview.dataset.motif=motif;
+        preview.src=thumb(motif);preview.dataset.motif=motif;
       }
       preview.hidden=motif==null||!done;
 
