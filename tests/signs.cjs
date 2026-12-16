@@ -54,3 +54,13 @@ for (const lang of ['zh','en']) {
 document.documentElement.lang='zh';
 const mix=s.results([{msg:s.phrase([5,3,4],'zh',true)},{msg:s.phrase([5,3,4],'zh')}]);
 assert.deepEqual(mix.categories[2].map(x=>x.name),['去唱歌','听场演出']);
+for(const lang of ['zh','en']){
+  for(const i of [0,1]){
+    const choices=[3,5,i];
+    const prior=s.phrase(choices,lang,'v12'),next=s.phrase(choices,lang);
+    assert.notEqual(prior,next);
+    assert.equal(s.unseal({message:prior+' ✧'}).message,prior);
+    assert.deepEqual(s.read(prior),choices);
+    assert.equal(s.results([{msg:prior},{msg:next}]).categories[2].length,2);
+  }
+}

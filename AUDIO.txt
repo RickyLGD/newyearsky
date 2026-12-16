@@ -1,6 +1,6 @@
-NewYearSky V12 — tube tap only. rubberduck — 100 CC0 SFX, wooded_box_open.ogg (trimmed, level adjusted).
+NewYearSky V13 — interaction sounds. rubberduck — 100 CC0 SFX, wooded_box_open, bell_01, plop_02, paper_03, wooden_01, wooden_02, hit_02 (.ogg) (trimmed, level adjusted).
 https://opengameart.org/content/100-cc0-sfx
 https://creativecommons.org/publicdomain/zero/1.0/
-Optional music: Chinese New Year — StockMusic. Pixabay Content License. Transcoded for web playback. Content ID registered.
+Music after first interaction: Chinese New Year — StockMusic. Pixabay Content License. Transcoded for web playback. Content ID registered.
 https://pixabay.com/music/china-chinese-new-year-182996/
 https://pixabay.com/service/license-summary/

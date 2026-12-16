@@ -24,6 +24,10 @@ window.SkySigns = (() => {
       ['Hot pot','Road trip','Take photos','Play ball','Karaoke','Stay up']
     ]
   };
+  const previous=Object.fromEntries(['zh','en'].map(lang=>[lang,copy[lang].slice()]));
+  copy.zh[2]=['去逛街','散散步',...previous.zh[2].slice(2)];
+  copy.en[2]=['Go shopping','Take a walk',...previous.en[2].slice(2)];
+  const edition=old=>old==='v12'?previous:old?archive:copy;
   const portraits=[
     '有你在，阴天也能晒到太阳。',
     '每次笑到肚子疼，都有你在。',
@@ -38,21 +42,21 @@ window.SkySigns = (() => {
   const en=()=>document.documentElement.lang==='en';
   const tr=(z,e)=>en()?e:z;
   function phrase(a,lang,old=false){
-    const list=(old?archive:copy)[lang], [i,j,k]=a;
+    const list=edition(old)[lang], [i,j,k]=a;
     if(i==null)return '';
-    if(!old&&lang==='zh'){
+    if(old!==true&&lang==='zh'){
       return portraits[i]+(j!=null?'愿你'+list[1][j]+'！':'')+(k!=null?'下次见面，一起'+list[2][k]+'吧。':'');
     }
-    if(!old)return ['My sunshine.','You crack me up.','You ground me.','So many ideas!','You take action!','So easygoing!'][i]+
+    if(old!==true)return ['My sunshine.','You crack me up.','You ground me.','So many ideas!','You take action!','So easygoing!'][i]+
       (j!=null?' '+['Good luck!','Dream big!','Stay happy!','Stay healthy!','Ace those exams!','Get rich!'][j]:'')+
-      (k!=null?' '+['Hot pot soon?','Road trip soon?','Photo time?','Play ball soon?','Karaoke soon?','Stay up late?'][k]:'');
+      (k!=null?' '+[old?'Hot pot soon?':'Go shopping?',old?'Road trip soon?':'Take a walk?','Photo time?','Play ball soon?','Karaoke soon?','Stay up late?'][k]:'');
     return lang==='zh'?'我眼中的你是「'+list[0][i]+'」。'+(j!=null?'愿你'+list[1][j]+'！':'')+(k!=null?'明年一起'+list[2][k]+'吧。':''):
       'You: '+list[0][i]+'.'+(j!=null?' Wish: '+list[1][j]+'.':'')+(k!=null?' Us: '+list[2][k]+'.':'');
   }
   // Prefixes also let a friend add a line without losing their three choices.
   // Older sealed notes keep their own vocabulary and exact text.
   const lexicons=[];
-  for(const lang of ['zh','en'])for(const old of [false,true]){
+  for(const lang of ['zh','en'])for(const old of [false,'v12',true]){
     const prefixes=[0,1,2].map(k=>copy[lang][k].map((_,i)=>{
       const prev=Array(k).fill(0);
       return phrase([...prev,i],lang,old).slice(phrase(prev,lang,old).length);
@@ -94,11 +98,11 @@ window.SkySigns = (() => {
     const lang=en()?'en':'zh';
     const all=items.map(x=>parse(x.msg));
     const categories=copy[lang].map((list,k)=>{
-      const names=[...new Set([...list,...archive[lang][k]])];
+      const names=[...new Set([...list,...archive[lang][k],...previous[lang][k]])];
       const counts=new Map(names.map(name=>[name,0]));
       for(const {answers,old} of all){
         if(answers[k]==null)continue;
-        const name=(old?archive:copy)[lang][k][answers[k]];
+        const name=edition(old)[lang][k][answers[k]];
         counts.set(name,counts.get(name)+1);
       }
       return [...counts].map(([name,n])=>({name,n})).filter(x=>x.n).sort((a,b)=>b.n-a.n);

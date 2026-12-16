@@ -95,6 +95,7 @@
       // 点一下孔明灯：灯火一亮、往上一蹿，再慢慢落回原来的轨道
       sway.querySelector('svg').addEventListener('click', (e) => {
         e.stopPropagation(); sway.classList.remove('flare'); void sway.offsetWidth; sway.classList.add('flare');
+        window.Sky?.cue('lantern');
         window.Sky?.buzz(8);
       });
     });

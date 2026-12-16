@@ -452,7 +452,7 @@
         if (f.burst) { f.flash = performance.now(); tg.classList.remove('fired'); void tg.getBoundingClientRect(); tg.classList.add('fired'); return void setTimeout(() => openCard(i), 380); }
         return; }
       const hit = document.elementsFromPoint(e.clientX, e.clientY).some((el) => el.closest && el.closest('.nian'));
-      if (hit) { document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('boing'); void n.getBoundingClientRect(); n.classList.add('boing'); }); buzz(10); }
+      if (hit) { sound?.cue('nian'); document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('boing'); void n.getBoundingClientRect(); n.classList.add('boing'); }); buzz(10); }
     });
 
     // ---------- 朋友放烟花 ----------
