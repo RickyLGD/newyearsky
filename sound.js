@@ -1,4 +1,4 @@
-// 灯市小调 • one shared AudioContext, one looping source, no animation loop.
+// 迎春锣鼓 • one shared AudioContext, one looping source, no animation loop.
 window.installSkySound = function (getGraph) {
   const button=document.getElementById('soundBtn');
   const key='nys.sound', forced=new URLSearchParams(location.search).has('mute');
@@ -19,14 +19,14 @@ window.installSkySound = function (getGraph) {
   function volume(){
     if(!bed)return;
     const t=ctx.currentTime,g=bed.gain;
-    g.cancelScheduledValues(t);g.setTargetAtTime((!enabled() || mode || t<duckUntil) ? 0 : .235,t,.055);
-    if(enabled()&&!mode&&duckUntil>t)g.setTargetAtTime(.235,duckUntil,.58);
+    g.cancelScheduledValues(t);g.setTargetAtTime((!enabled() || mode || t<duckUntil) ? 0 : .32,t,.055);
+    if(enabled()&&!mode&&duckUntil>t)g.setTargetAtTime(.32,duckUntil,.58);
   }
   async function score(){
     if(loading||music||mode||!enabled()||Date.now()<retry)return;
     loading=true;
     try {
-      const response=await fetch('lantern.mp3',{priority:'low'});
+      const response=await fetch('lantern.mp3?v=9',{priority:'low'});
       if(!response.ok)throw Error('music');
       const data=await response.arrayBuffer();
       const buffer=await new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail));
@@ -72,8 +72,16 @@ window.installSkySound = function (getGraph) {
     g.gain.exponentialRampToValueAtTime(.0001,t+duration);
     o.connect(g).connect(bus);o.start(t);o.stop(t+duration+.01);
   }
-  function pluck(f,d=0,v=.15){
-    note(f,d,v,.56,f,true);note(2.006*f,d,v*.38,.28);note(3*f,d,v*.19,.15);
+  // A short version of the hanging lantern's triangle + slightly sharp octave.
+  // Different strikes share the same key as the score. No pitch sweep or hard cutoff.
+  const bellScale=[783.99,880,987.77,1174.66,1318.51,1567.98];
+  const turns=[0,2,1,3,2,0,1,2];
+  let strike=0;
+  function bell(index,delay=0,gain=1,tail=.23){
+    const f=bellScale[index]*(1+(Math.random()-.5)*.004);
+    note(f,delay,.072*gain,tail,f,true);
+    note(f*2.01,delay+.007,.026*gain,tail*.71);
+    note(f*.5,delay,.045*gain,.083);
   }
   let paper;
   function fold(){
@@ -102,20 +110,25 @@ window.installSkySound = function (getGraph) {
       return;
     }
     if(kind==='letter'||kind==='finale'||kind==='back')fold();
-    if(kind==='back'){note(485,0,.09,.105,330);return;}
-    if(kind==='letter'){pluck(587,.07,.105);pluck(784,.21,.09);return;}
-    if(kind==='finale'||kind==='land'){[0,2,3,5].forEach((k,j)=>pluck(scale[k],j*.084,.135));return;}
-    if(kind==='seal'){note(218,0,.26,.125,96);note(780,.063,.095,.11,720,true);return;}
-    if(kind==='friend'){note(190,0,.145,.085,110);pluck(scale[i],.022);return;}
-    if(kind==='wish'){pluck(scale[i+1]);note(scale[i+1]*2,.071,.065,.52);return;}
-    if(kind==='plan'){[i,3,5].forEach((k,j)=>pluck(scale[k],j*.075,.122));return;}
-    if(kind==='invite'){pluck(494);pluck(784,.085,.12);return;}
-    if(t<duckUntil||t-lastClick<.045)return;
-    lastClick=t;note(740,0,.11,.083,525,true);note(340,0,.12,.078,225);
+    if(kind==='letter'){bell(2,.07,.84,.4);bell(4,.19,.7,.42);return;}
+    if(kind==='finale'||kind==='land'){[0,2,3,5].forEach((k,j)=>bell(k,j*.085,1,.41));return;}
+    if(t<duckUntil||t-lastClick<.058)return;
+    const quick=t-lastClick<.2;
+    lastClick=t;
+    const level=quick ? .64 : 1;
+    const pitch=turns[strike++%turns.length];
+    if(kind==='back'){bell(0,.015,.67*level,.16);return;}
+    if(kind==='seal'){bell(1,0,level,.18);return;}
+    if(kind==='friend'){bell([0,1,2,0,2,1][i],0,level,.26);return;}
+    if(kind==='wish'){bell([2,3,4,2,3,4][i],0,level,.39);return;}
+    if(kind==='plan'){bell([1,2,3,1,2,3][i],0,level,.27);if(!quick)bell(5,.086,.76,.38);return;}
+    if(kind==='invite'){bell(2,0,level);if(!quick)bell(3,.079,.86,.33);return;}
+    bell(pitch,0,level,quick ? .14 : .225);
   }
   // Capture before the question replaces its controls. Never count a scene tap twice.
   document.addEventListener('click',e=>{
     const b=e.target.closest('button,a,.sheet-wrap,.wx-guide,.ink-sw,.shape-sw');
+    if(e.target.closest('[data-tap="win"]'))return;
     if(b===button||b?.closest('#guide,#mockDev,#devBar'))return;
     wake();
     if(!b||b.disabled||b.matches('[data-ans],.depot-finale')||b.id==='mainBtn'&&document.querySelector('.stage.arming'))return;

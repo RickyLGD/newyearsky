@@ -145,14 +145,13 @@
   }
   let sizzle;
   function fizz(on) { if (on) { if (!audio()) return; const n = noise(3), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'highpass'; f.frequency.value = 3200; g.gain.value = 0.05; n.loop = true; n.connect(f).connect(g).connect(master); n.start(); sizzle = n; } else if (sizzle) { try { sizzle.stop(); } catch (e) {} sizzle = null; } }
-  // 点夜空里的小东西时的轻声：云“啵”一下往下弯，灯笼和孔明灯像风铃，窗户是开关的“嗒”
+  // 点夜空里的小东西时的轻声：云“啵”一下往下弯，灯笼和孔明灯像风铃，窗户只保留明暗变化
   function pip(kind) {
     if (!audio()) return; const t = ac.currentTime + 0.01;
     const tone = (f0, f1, type, peak, dur, at = 0) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + at + dur * 0.6);
       g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(peak, t + at + 0.006); g.gain.exponentialRampToValueAtTime(0.0005, t + at + dur); o.connect(g).connect(master); o.start(t + at); o.stop(t + at + dur + 0.02); };
     if (kind === 'cloud') { tone(330, 190, 'sine', 0.16, 0.26); tone(660, 380, 'sine', 0.04, 0.18); }
     else if (kind === 'lamp') { const f = 1046 * Math.pow(2, (Math.floor(Math.random() * 5) * 2) / 12); tone(f, 0, 'triangle', 0.06, 0.5); tone(f * 2.01, 0, 'sine', 0.025, 0.35, 0.01); }
-    else if (kind === 'win') { const n = noise(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.frequency.value = 2400; g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.04); n.connect(f).connect(g).connect(master); n.start(t); n.stop(t + 0.05); }
     else if (kind === 'kongming') { tone(1568, 0, 'sine', 0.045, 0.6); tone(2093, 0, 'sine', 0.025, 0.5, 0.06); }
   }
   let touched = false;

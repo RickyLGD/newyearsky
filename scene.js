@@ -63,11 +63,11 @@ SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪�
       [n - 1, n + 1].forEach((m, k) => { if (m < 0 || m > 5) return; setTimeout(() => replay(both('l' + m), 'swing-s'), 120 + k * 30); });
     }
     else if (kind === 'win') {
-      both(id).forEach((g) => g.querySelector('.win').classList.toggle('off')); fx('win', 6);
+      both(id).forEach((g) => g.querySelector('.win').classList.toggle('off'));
       // 小彩蛋：所有窗户都关了灯，过一会儿一扇一扇重新亮起来
       clearTimeout(winTimer);
       if (fills.querySelectorAll('.win.off').length === 6) winTimer = setTimeout(() => {
-        for (let i = 0; i < 6; i++) setTimeout(() => { both('w' + i).forEach((g) => g.querySelector('.win').classList.remove('off')); fx('lamp', 4); }, i * 180);
+        for (let i = 0; i < 6; i++) setTimeout(() => { both('w' + i).forEach((g) => g.querySelector('.win').classList.remove('off')); }, i * 180);
       }, 1400);
     }
   });
