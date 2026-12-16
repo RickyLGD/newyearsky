@@ -274,6 +274,7 @@ window.SkySigns = (() => {
         if(step>2||!pages[step].contains(b))return;
         const k=step;
         answers[k]=+b.dataset.ans;
+        window.Sky.cue?.(['friend','wish','plan'][k],answers[k]);
         step=editing?3:k+1;editing=false;
         draw();
         save(answers);

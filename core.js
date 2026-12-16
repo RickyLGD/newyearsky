@@ -86,12 +86,12 @@
   // ---------- 音效（浏览器合成，占位用） ----------
   let ac, master, soundOn = true;
   function audio() {
-    if (!soundOn) return null;
-    if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ac = new AC(); master = ac.createGain(); master.gain.value = 0.45; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.25; master.connect(lim).connect(ac.destination); }
-    if (ac.state === 'suspended') ac.resume();
+    if (!soundOn || (sound && !sound.enabled())) return null;
+    if (!ac) { try { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; ac = new AC(); master = ac.createGain(); master.gain.value = 0.45; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.25; master.connect(lim).connect(ac.destination); } catch {ac=null;return null;} }
+    if (ac.state === 'suspended'||ac.state==='interrupted') ac.resume().catch(()=>{});
     // 第一次有声音时，趁空闲先把噪声和回响备好，免得第一支烟花升空时卡一下
     if (!audio.warm) { audio.warm = true; setTimeout(() => { try { noise(); space(); } catch (e) {} }, 30); }
-    return ac.state === 'running' ? ac : null;
+    return ac;
   }
   // 噪声只生成一次（4 秒），每次播放都复用它，不在烟花炸开那一帧现算几万个随机数
   let noiseBuf;
@@ -161,7 +161,9 @@
 
   // ================= 主程序 =================
   window.Sky = { shapeR, nian, clamp, back, SHAPE_NAME };
-  window.Sky.mute = (v) => { soundOn = !v; }; // 测试时 ?mute=1 关声音
+  const sound=window.installSkySound?.(()=>{audio();return ac&&{ctx:ac,bus:master};});
+  window.Sky.cue = (kind,i) => sound?.cue(kind,i);
+  window.Sky.mute = (v) => { soundOn = !v; sound?.block(v); }; // 测试时 ?mute=1 关声音
   window.Sky.pip = pip; window.Sky.buzz = (p) => buzz(p);
   window.startSky = function (T) {
     const $ = (s) => document.querySelector(s);
@@ -298,6 +300,7 @@
       if (T.depot) { const at = tubeTop(f.i); f.sx = f.tx = at.x; f.sy = at.y; f.ty = H * (T.burstY || 0.36); f.R = Math.min(T.R || 100, W * 0.36, H * 0.18); return; }
       const p = spot(f.i, st.items.length, f.R0); f.tx = p.x; f.ty = p.y; f.R = Math.min(f.R0, p.maxR); }
     function launch(i, delay) {
+      sound?.cue("launch");
       const it = st.items[i], from = tubeTop(i);
       let s = (i + 1) * 7919; const rnd = []; for (let k = 0; k < 64; k++) { s = (s * 9301 + 49297) % 233280; rnd.push(s / 233280); }
       const n = st.items.length, scale = Math.min(W, 420) / 390;
@@ -410,6 +413,7 @@
 
     // ---------- 点天上的烟花看祝福 ----------
     function openCard(i) {
+      sound?.cue("letter");
       const it = st.items[i], can = st.view === 'owner' || it.mine;
       $('#cardBody').innerHTML = T.card(it, can, T.inks[it.ink]);
       // 刚放完的这支是“收下祝福”；重看已放的、朋友看自己写的，只是“收起”
@@ -428,6 +432,7 @@
     // 全放完：一张写满署名的收尾卡，和祝福卡同一个位置
     function openFinale() {
       if (!T.finale || !st.items.length || st.view !== 'owner') return;
+      sound?.cue('finale');
       $('#cardBody').innerHTML = T.finale(st.items); const cb = $('#cardClose'); cb.dataset.t = 'close'; cb.textContent = t('close');
       const w = $('#cardWrap'); w.classList.remove('fresh'); w.classList.add('finale'); w.hidden = false; buzz(15); tick();
       // 每页第一次打开收尾卡：划过三颗流星（不放烟花，也不放一群孔明灯）
@@ -469,7 +474,7 @@
         if (f.burst) { f.flash = performance.now(); tg.classList.remove('fired'); void tg.getBoundingClientRect(); tg.classList.add('fired'); return void setTimeout(() => openCard(i), 380); }
         return; }
       const hit = document.elementsFromPoint(e.clientX, e.clientY).some((el) => el.closest && el.closest('.nian'));
-      if (hit) { document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('boing'); void n.getBoundingClientRect(); n.classList.add('boing'); }); buzz(10); }
+      if (hit) { sound?.cue("nian"); document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('boing'); void n.getBoundingClientRect(); n.classList.add('boing'); }); buzz(10); }
     });
 
     // ---------- 朋友放烟花 ----------
@@ -553,7 +558,7 @@
         fly.remove(); if (it) it.landing = 2; renderTubes(); // 落地：筒出现，名字先不出
         const a2 = $(`#depotRow .dp[data-i="${i}"] .dp-art`);
         if (a2 && a2.animate) a2.animate([{ transform: 'scale(1.12, .84)' }, { transform: 'scale(.94, 1.08)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
-        buzz(20); if (onLand) onLand();
+        sound?.cue('land'); buzz(20); if (onLand) onLand();
         setTimeout(() => {
           settle();
           const b = $('#mainBtn'); if (b.animate) b.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });

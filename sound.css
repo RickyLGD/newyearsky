@@ -1,0 +1,9 @@
+#soundBtn{display:grid;place-items:center;min-width:36px;padding:3px;left:calc(50% - 38px);cursor:pointer}
+.stage:not(.choosing) #langBtn{left:calc(50% + 10px)}
+#soundBtn svg>*{display:none}
+#soundBtn[data-mix="0"] .tune,#soundBtn[data-mix="1"] :is(.speaker,.sfx),#soundBtn[data-mix="2"] :is(.speaker,.silent){display:block}
+.stage.choosing #soundBtn{left:24%;z-index:12;min-width:32px;min-height:28px;padding:2px}
+
+@media(max-height:730px){
+ .stage.choosing #soundBtn{left:23%;top:calc(12px + var(--st));min-width:26px;min-height:24px;background:transparent;border:0;box-shadow:none;color:var(--paper)}
+}
