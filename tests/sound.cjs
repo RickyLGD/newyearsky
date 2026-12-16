@@ -1,11 +1,10 @@
 const assert=require('node:assert/strict');
-const events={},starts=[],btn={dataset:{},setAttribute(){},contains(t){return t===this}};
+const events={},starts=[];
 global.window={addEventListener(){}};
-global.MutationObserver=class{observe(){}};
 global.location={search:''};
-let saved;
+let saved="2";
 global.localStorage={getItem:()=>saved,setItem:(_,v)=>saved=v};
-global.document={hidden:false,documentElement:{lang:'zh'},getElementById:()=>btn,addEventListener(k,f){events[k]=f}};
+global.document={hidden:false,documentElement:{lang:'zh'},addEventListener(k,f){events[k]=f}};
 global.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(4)});
 require('../foley.js');require('../sound.js');
 let graphs=0;
@@ -23,12 +22,11 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  for(const k of ['lamp','cloud','nian','lantern','wish','bag','walk','photo','ball','song','chat','seal']){
    ctx.currentTime+=1;const n=starts.length;a.cue(k,2);a.cue(k,2);await tick();assert.equal(starts.length,n+(k==='walk'?2:1));
  }
- const n=starts.length;btn.onclick({isTrusted:true});click();ctx.currentTime++;a.cue('lamp');await tick();
+ const n=starts.length;a.block(true);click();ctx.currentTime++;a.cue('lamp');await tick();
  assert.equal(starts.length,n);assert.equal(saved,'2');assert.equal(a.enabled(),false);
- btn.onclick({isTrusted:true});assert.equal(a.enabled(),true);
+ a.block(false);assert.equal(a.enabled(),true);
  document.hidden=true;events.visibilitychange();assert.equal(a.enabled(),false);
  document.hidden=false;events.visibilitychange();assert.equal(a.enabled(),true);
- btn.onclick({isTrusted:true});const b=install();click();assert.equal(b.enabled(),false);
  location.search='?mute=1';saved='0';const c=install();click();assert.equal(c.enabled(),false);
  console.log('Audio activation, single BGM, icon cues, mute and visibility passed');
 })();

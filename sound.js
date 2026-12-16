@@ -1,22 +1,9 @@
 // A single graph for StockMusic, recorded gestures and the fireworks.
 window.installSkySound=function(getGraph){
-  const button=document.getElementById('soundBtn'), key='nys.sound';
   const forced=new URLSearchParams(location.search).has('mute');
-  let active=false, muted=false, blocked=forced, ctx,bus,bed,music,track,bank;
+  let active=false, blocked=forced, ctx,bus,bed,music,track,bank;
   let duckUntil=0,last=-1,generation=0,playing=false;
-  try{muted=localStorage.getItem(key)==='2'}catch{}
-  const enabled=()=>active&&!muted&&!blocked&&!document.hidden;
-  function label(){
-    const en=document.documentElement.lang.startsWith('en'),off=muted||blocked;
-    button.dataset.mix=off?2:0;
-    button.title=off?(en?'Turn on music and sounds':'开启音乐和音效'):active?
-      (en?'Mute music and sounds':'关闭音乐和音效'):(en?'Tap anywhere for music and sounds':'轻点页面开启音乐和音效');
-    button.setAttribute('aria-label',button.title);
-    button.setAttribute('aria-pressed',String(active&&!off));
-    button.disabled=blocked;
-  }
-  label();
-  new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  const enabled=()=>active&&!blocked&&!document.hidden;
   function volume(){
     if(!bed)return;
     const t=ctx.currentTime,g=bed.gain;
@@ -38,7 +25,7 @@ window.installSkySound=function(getGraph){
     return track=job;
   }
   const decode=(graph,data)=>new Promise((ok,fail)=>graph.decodeAudioData(data,ok,fail));
-  if(!muted&&!blocked)load();
+  if(!blocked)load();
   async function score(){
     if(music||playing||!enabled())return;
     playing=true;
@@ -68,19 +55,12 @@ window.installSkySound=function(getGraph){
     }catch{return false}
   }
   function update(){
-    label();
     if(enabled())wake();
     if(!ctx)return;
     volume();
     bus.gain.setTargetAtTime(enabled() ? .45:0,ctx.currentTime,.009);
     if(!enabled()){generation++;ctx.suspend().catch(()=>{})}
   }
-  button.onclick=e=>{
-    if(!e.isTrusted||blocked)return;
-    muted=active&&!muted;active=true;
-    try{localStorage.setItem(key,muted?'2':'0')}catch{}
-    update();
-  };
   document.addEventListener('visibilitychange',update);
   window.addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
   window.addEventListener('pageshow',update);
@@ -117,8 +97,8 @@ window.installSkySound=function(getGraph){
   }
   const plans=['bag','walk','photo','ball','song','chat'];
   document.addEventListener('click',e=>{
-    if(!e.isTrusted||blocked||muted||button.contains(e.target))return;
-    if(!active){active=true;label()}
+    if(!e.isTrusted||blocked)return;
+    active=true;
     if(!wake())return;
     const b=e.target.closest('button:not(:disabled),.tube,.ink-sw,.shape-sw,[role="button"]');
     if(!b||b.closest('#guide,#devBar'))return;
