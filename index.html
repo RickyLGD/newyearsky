@@ -11,7 +11,7 @@
       var ref = ''; try { ref = document.referrer ? new URL(document.referrer).host : ''; } catch (e) {}
       if (ref && ref !== location.host) q += (q ? '&' : '?') + 'from=' + encodeURIComponent(ref);
     }
-    location.replace('sky.html' + q + location.hash);
+    location.replace('sky.html?v=33' + (q?'&'+q.slice(1):'') + location.hash);
   })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -137,7 +137,7 @@
     <p class="lead-en">Friends hide New Year wishes inside fireworks. At midnight, you light them one by one.</p>
     <div class="cta">
       <a class="btn" href="sky.html" id="startBtn"><span lang-zh>建我的夜空</span><span lang-en>Make my sky</span></a>
-      <a class="btn ghost" data-play href="sky.html?play=1"><span lang-zh>试玩三道题</span><span lang-en>Try the quiz</span></a>
+      <a class="btn ghost" data-play href="sky.html?v=33&play=1"><span lang-zh>试玩三道题</span><span lang-en>Try the quiz</span></a>
     </div>
     <div class="count" id="count" aria-live="polite"></div>
   </div>
@@ -199,7 +199,7 @@
         <p lang-zh>起个名字就开好了，拿到链接发给朋友。元旦前随时回来看看来了几位。</p>
         <p lang-en>Pick a name and you get a link to share. Come back any time before New Year to see how many friends have joined.</p>
         <span lang-zh>开我的夜空 →</span><span lang-en>Make my sky →</span></a>
-      <a class="card" data-play href="sky.html?play=1"><b lang-zh>完整演示</b><b lang-en>Full demo</b>
+      <a class="card" data-play href="sky.html?v=33&play=1"><b lang-zh>完整演示</b><b lang-en>Full demo</b>
         <p lang-zh>选印象、送心愿、定约定，再切到零点，亲手点燃刚送的烟花。</p>
         <p lang-en>Answer three questions, jump to midnight and light your own firework.</p>
         <span lang-zh>开始试玩 →</span><span lang-en>Try it →</span></a>
@@ -218,7 +218,7 @@
 <footer>
   <div class="wrap">
     <span lang-zh>Ricky Zhao · NYU CSCI-UA 1 期末项目 · 木版年画风格</span><span lang-en>Ricky Zhao · NYU CSCI-UA 1 final project · Woodblock-print style</span>
-    <span><a data-play href="sky.html?play=1">演示 Demo</a> · <a href="sky.html?play=1&amp;lang=en">English demo</a></span>
+    <span><a data-play href="sky.html?v=33&play=1">演示 Demo</a> · <a href="sky.html?v=33&play=1&amp;lang=en">English demo</a></span>
   </div>
 </footer>
 
@@ -230,7 +230,7 @@
   function setLang(en) {
     document.body.classList.toggle('en', en);
     document.documentElement.lang = en ? 'en' : 'zh-CN';
-    const play='sky.html?play=1&lang='+(en?'en':'zh');
+    const play='sky.html?v=33&play=1&lang='+(en?'en':'zh');
     document.querySelectorAll('[data-play]').forEach(a=>a.href=play);
     document.getElementById('live').src=play;
     langBtn.textContent = en ? '中文' : 'English';

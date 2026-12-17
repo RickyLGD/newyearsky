@@ -58,7 +58,7 @@
   // 网址里只留 ?s=（和 ?lang=），测试钥匙不留，免得转发时带出去
   function cleanUrl() {
     const u = new URL(location.href); u.hash = ''; u.search = '';
-    if(trial)u.searchParams.set('play','1');
+    if(trial){u.searchParams.set('v','33');u.searchParams.set('play','1');}
     else if (skyId) u.searchParams.set('s', skyId);
     if (qs.get('lang')) u.searchParams.set('lang', lang);
     history.replaceState(null, '', u.pathname + u.search);
@@ -193,7 +193,7 @@
       const cart=document.getElementById('cart'),len=[...cartTxt].length>13?'xl':[...cartTxt].length>9?'l':'';
       if(cart.dataset.len!==len)cart.dataset.len=len;
       const offerTrial=!MOCK&&!trial&&(app.mode==='landing'||(app.mode==='owner'&&!o.n));
-      const tip = offerTrial ? `<a class="play-link" href="sky.html?play=1&amp;lang=${lang}">${lang==='zh'?'试玩三道题 →':'Try the quiz →'}</a>` : loading ? esc(t('tipLoading')) : landing || o.view !== 'owner' ? ''
+      const tip = offerTrial ? `<a class="play-link" href="sky.html?v=33&play=1&amp;lang=${lang}">${lang==='zh'?'试玩三道题 →':'Try the quiz →'}</a>` : loading ? esc(t('tipLoading')) : landing || o.view !== 'owner' ? ''
         : unsealing ? t('tipUnsealing', { n: o.n })
         : !o.n ? '' : !o.after ? t('tipOwnerBefore', { n: o.n })
         : o.opened >= o.n ? `<button class="depot-finale" type="button">${t('tipOwnerAllDone', { n: o.n })}</button>`
@@ -549,7 +549,7 @@
     if(trial){
       $('quizBar').firstElementChild.textContent=lang==='zh'?'试玩 · 不会发送':'Demo · not sent';
       $('again').textContent=lang==='zh'?'重玩':'Replay';
-      $('again').href='sky.html?play=1&lang='+lang;
+      $('again').href='sky.html?v=33&play=1&lang='+lang;
       $('realSky').textContent=lang==='zh'?'建我的夜空 →':'My sky →';
       $('realSky').href='sky.html?lang='+lang;
     }
