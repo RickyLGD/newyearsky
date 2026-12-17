@@ -15,8 +15,8 @@ const cloud = (x, y, s, id) => `<g class="tap" data-tap="cloud" data-id="${id}">
 S += cloud(176, 172, 0.7, 'c1') + cloud(292, 262, 0.95, 'c2') + cloud(8, 396, 1.15, 'c3') + '</g>';
 // 远处的屋脊
 S += `<path class="f-navy" d="M-8 600 V540 H26 L44 518 H98 L116 540 H150 V506 L172 484 L194 506 V540 H228 L248 516 H312 L330 540 H374 V600 Z"/>`;
-// 窗户：点一下关灯 / 开灯
-[[58, 528], [72, 528], [166, 512], [262, 526], [278, 526], [294, 526]].forEach(([x, y], i) => (S += `<g class="tap" data-tap="win" data-id="w${i}"><rect class="f-ochre win" x="${x}" y="${y}" width="7" height="8"/><rect x="${x - 6}" y="${y - 6}" width="19" height="20" fill="transparent" class="hit"/></g>`));
+// 屋内常亮的窗光
+[[58, 528], [72, 528], [166, 512], [262, 526], [278, 526], [294, 526]].forEach(([x, y]) => (S += `<rect class="f-ochre win" x="${x}" y="${y}" width="7" height="8" pointer-events="none"/>`));
 // 灯笼串
 S += `<path class="k thin" d="M-8 548 Q92 596 183 566 Q282 534 374 572"/>`;
 // 每盏灯笼挂在绳上的那一点转（view-box 坐标），平时灯光一明一暗；点一下晃起来，左右两盏跟着轻轻晃
@@ -34,7 +34,7 @@ document.getElementById('sprites').innerHTML = `<svg class="scene" viewBox="0 0 
 
 SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪烁的星：见 motion.js
 
-// ---------- 夜空里的小互动：点云、灯笼、窗户（月亮不动） ----------
+// ---------- 夜空里的小互动：点云、灯笼（月亮不动） ----------
 // 每样东西在“套印”的两层（色块层 + 墨线层）里各有一份，用 data-id 找到两份一起动
 (() => {
   const frame = document.getElementById('frame'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -50,24 +50,15 @@ SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪�
   document.querySelector('#sprites svg').prepend(lights);
   const both = (id) => document.querySelectorAll(`#stage [data-id="${id}"]`);
   const replay = (els, cls) => els.forEach((e) => { e.classList.remove(cls); void e.getBoundingClientRect(); e.classList.add(cls); });
-  let winTimer;
   frame.addEventListener('click', (e) => {
     const t = e.target.closest && e.target.closest('[data-tap]'); if (!t) return;
     if (!document.getElementById('cardWrap').hidden) return; // 祝福卡开着时不抢戏
-    const kind = t.dataset.tap, id = t.dataset.id, svg = t.ownerSVGElement, fills = svg.querySelector('.fills');
+    const kind = t.dataset.tap, id = t.dataset.id;
     if (kind === 'cloud') { window.Sky.cue('cloud'); replay(both(id), 'boing'); Sky.buzz(10); }
     else if (kind === 'lamp') {
       const n = +t.dataset.n; window.Sky.cue('lamp',n); replay(both(id), 'swing'); Sky.buzz(8);
       // 绳子连着：左右邻居晚一点、轻一点地跟着晃
       [n - 1, n + 1].forEach((m, k) => { if (m < 0 || m > 5) return; setTimeout(() => replay(both('l' + m), 'swing-s'), 120 + k * 30); });
-    }
-    else if (kind === 'win') {
-      both(id).forEach((g) => g.querySelector('.win').classList.toggle('off'));
-      // 小彩蛋：所有窗户都关了灯，过一会儿一扇一扇重新亮起来
-      clearTimeout(winTimer);
-      if (fills.querySelectorAll('.win.off').length === 6) winTimer = setTimeout(() => {
-        for (let i = 0; i < 6; i++) setTimeout(() => { both('w' + i).forEach((g) => g.querySelector('.win').classList.remove('off')); }, i * 180);
-      }, 1400);
     }
   });
 })();
