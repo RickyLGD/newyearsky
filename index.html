@@ -6,7 +6,7 @@
   // 手机（尤其是微信里）打开首页：直接进夜空本身，不看宣传页。电脑上仍是宣传页（作品集用）；加 ?home=1 可强制看宣传页。
   (function () {
     var ua = navigator.userAgent || '', q = location.search;
-    if (!/MicroMessenger|Mobi|Android|iPhone|iPad/i.test(ua) || /[?&]home=1/.test(q)) return;
+    if (!/[?&](s|play)=/.test(q) && (!/MicroMessenger|Mobi|Android|iPhone|iPad/i.test(ua) || /[?&]home=1/.test(q))) return;
     if (!/[?&](from|utm_source)=/.test(q)) {
       var ref = ''; try { ref = document.referrer ? new URL(document.referrer).host : ''; } catch (e) {}
       if (ref && ref !== location.host) q += (q ? '&' : '?') + 'from=' + encodeURIComponent(ref);
@@ -137,13 +137,13 @@
     <p class="lead-en">Friends hide New Year wishes inside fireworks. At midnight, you light them one by one.</p>
     <div class="cta">
       <a class="btn" href="sky.html" id="startBtn"><span lang-zh>建我的夜空</span><span lang-en>Make my sky</span></a>
-      <a class="btn ghost" href="#how"><span lang-zh>怎么玩</span><span lang-en>How it works</span></a>
+      <a class="btn ghost" data-play href="sky.html?play=1"><span lang-zh>试玩三道题</span><span lang-en>Try the quiz</span></a>
     </div>
     <div class="count" id="count" aria-live="polite"></div>
   </div>
   <div class="phone">
-    <iframe id="live" src="demo/woodblock.html" title="New Year Sky live demo" loading="lazy"></iframe>
-    <div class="phone-cap"><span lang-zh>自动演示 · 点一下就能自己玩</span><span lang-en>Live demo · tap to play</span></div>
+    <iframe id="live"  title="New Year Sky live demo" loading="eager"></iframe>
+    <div class="phone-cap"><span lang-zh>好友视角 · 点一下试玩</span><span lang-en>Friend view · tap to play</span></div>
   </div>
 </section>
 
@@ -199,10 +199,10 @@
         <p lang-zh>起个名字就开好了，拿到链接发给朋友。元旦前随时回来看看来了几位。</p>
         <p lang-en>Pick a name and you get a link to share. Come back any time before New Year to see how many friends have joined.</p>
         <span lang-zh>开我的夜空 →</span><span lang-en>Make my sky →</span></a>
-      <a class="card" href="demo/"><b lang-zh>完整演示</b><b lang-en>Full demo</b>
-        <p lang-zh>自动循环一遍：朋友放烟花、零点翻黄历、点燃、炸开、看祝福。还能切换主人和朋友视角。</p>
-        <p lang-en>Watch the whole story loop: friends add fireworks, the calendar turns, you light them and read the wishes.</p>
-        <span lang-zh>看演示 →</span><span lang-en>Watch the demo →</span></a>
+      <a class="card" data-play href="sky.html?play=1"><b lang-zh>完整演示</b><b lang-en>Full demo</b>
+        <p lang-zh>选印象、送心愿、定约定，再切到零点，亲手点燃刚送的烟花。</p>
+        <p lang-en>Answer three questions, jump to midnight and light your own firework.</p>
+        <span lang-zh>开始试玩 →</span><span lang-en>Try it →</span></a>
     </div>
   </div>
 </section>
@@ -218,7 +218,7 @@
 <footer>
   <div class="wrap">
     <span lang-zh>Ricky Zhao · NYU CSCI-UA 1 期末项目 · 木版年画风格</span><span lang-en>Ricky Zhao · NYU CSCI-UA 1 final project · Woodblock-print style</span>
-    <span><a href="demo/">演示 Demo</a> · <a href="demo/en/">English demo</a></span>
+    <span><a data-play href="sky.html?play=1">演示 Demo</a> · <a href="sky.html?play=1&amp;lang=en">English demo</a></span>
   </div>
 </footer>
 
@@ -230,6 +230,9 @@
   function setLang(en) {
     document.body.classList.toggle('en', en);
     document.documentElement.lang = en ? 'en' : 'zh-CN';
+    const play='sky.html?play=1&lang='+(en?'en':'zh');
+    document.querySelectorAll('[data-play]').forEach(a=>a.href=play);
+    document.getElementById('live').src=play;
     langBtn.textContent = en ? '中文' : 'English';
     try { localStorage.setItem('newyearsky.lang', en ? 'en' : 'zh'); } catch (e) {}
   }
@@ -258,14 +261,11 @@
   // 数据统计：首页被看了几次、哪个按钮被点了（只记动作，不记内容）
   if (window.NYS_TRACK) {
     NYS_TRACK.capture('home_view', { page_lang: document.body.classList.contains('en') ? 'en' : 'zh' });
-    document.querySelectorAll('a[href="sky.html"], a[href="demo/"], a[href="demo/en/"]').forEach((a, i) =>
+    document.querySelectorAll('a[href="sky.html"], a[data-play], a[href*="play=1&lang=en"]').forEach((a, i) =>
       a.addEventListener('click', () => NYS_TRACK.capture('home_cta', { target: a.getAttribute('href'), position: a.id || a.className || String(i) })));
     langBtn.addEventListener('click', () => NYS_TRACK.capture('lang_switch', { to: document.body.classList.contains('en') ? 'en' : 'zh', page: 'home' }));
   }
 
-  // Start the auto-playing story inside the phone
-  const live = document.getElementById('live');
-  live.addEventListener('load', () => { try { live.contentWindow.postMessage({ type: 'sky', demo: true }, '*'); } catch (e) {} });
 </script>
 </body>
 </html>
