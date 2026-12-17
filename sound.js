@@ -73,10 +73,27 @@ window.installSkySound=function(getGraph){
   },true);
   window.addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
   window.addEventListener('pageshow',update);
-  const tones=[0,2,4,7,9,12];
+  // Original string lights: one random pitch per tap, plus a delayed overtone.
+  function ringLamp(){
+    const t=ctx.currentTime+0.01;
+    const f=1046*Math.pow(2,(Math.floor(Math.random()*5)*2)/12);
+    function tone(hz,type,peak,duration,delay=0){
+      const osc=ctx.createOscillator(),amp=ctx.createGain(),at=t+delay;
+      osc.type=type;
+      osc.frequency.setValueAtTime(hz,at);
+      amp.gain.setValueAtTime(0,at);
+      amp.gain.linearRampToValueAtTime(peak,at+0.006);
+      amp.gain.exponentialRampToValueAtTime(0.0005,at+duration);
+      osc.connect(amp).connect(bus);
+      osc.start(at);
+      osc.stop(at+duration+0.02);
+    }
+    tone(f,'triangle',0.06,0.5);
+    tone(f*2.01,'sine',0.025,0.35,0.01);
+  }
   // The same tactile vocabulary is used on the three sets of illustrated cards.
   const effects={
-    lantern:['paper',.24,.79],seal:['seal',.63],lamp:['bell',.27],cloud:['cloud',.27],nian:['cloud',.68],
+    lantern:['paper',.24,.79],seal:['seal',.63],cloud:['cloud',.27],nian:['cloud',.68],
     page:['paper',.24],send:['stamp',.34],tap:['wood',.23],wish:['burst',.34],
   };
   function playChoice(){
@@ -103,11 +120,12 @@ window.installSkySound=function(getGraph){
       last=t;generation++;
       playChoice();return;
     }
-    if(!effects[kind]||t<uiQuietUntil||t-last<(kind==='lamp' ? .085:.145))return;
+    if((kind!=='lamp'&&!effects[kind])||t<uiQuietUntil||t-last<(kind==='lamp' ? .085:.145))return;
     last=t;
+    if(kind==='lamp'){generation++;ringLamp();return}
     const token=++generation,[sample,level,speed=1]=effects[kind];
     const [offset,duration]=window.skyFoley.marks[sample];
-    const rate=kind==='nian'?[.84,1,1.26][i]||.84:kind==='lamp'?2**((tones[i]-5)/12):kind==='wish'?[1.14,1.04,.95,1.08,.87,.98][i]||1:speed;
+    const rate=kind==='nian'?[.84,1,1.26][i]||.84:kind==='wish'?[1.14,1.04,.95,1.08,.87,.98][i]||1:speed;
     bank?.then(buffer=>{
       if(!buffer||token!==generation||!enabled()||ctx.currentTime-t>.2)return;
       const play=(gain,r)=>{

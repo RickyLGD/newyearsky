@@ -8,9 +8,17 @@ global.document={hidden:false,documentElement:{lang:'zh'},addEventListener(k,f){
 global.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(4)});
 require('../foley.js');require('../sound.js');
 let graphs=0;
-const changes=[];
-const gain={setTargetAtTime(v){changes.push(v)},setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(){},cancelScheduledValues(){}};
-const ctx={currentTime:0,createBuffer(ch,len,hz){
+const changes=[],ramps=[];
+const gain={setTargetAtTime(v){changes.push(v)},setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(...x){ramps.push(x)},exponentialRampToValueAtTime(...x){ramps.push(x)},cancelScheduledValues(){}};
+const notes=[];
+const ctx={currentTime:0,
+ createOscillator(){
+   const n={frequency:{setValueAtTime(hz,t){n.hz=hz;n.at=t}},
+     connect(amp){return amp},
+
+     start(t){n.startAt=t},stop(t){n.stopAt=t}};
+   notes.push(n);return n;
+ },createBuffer(ch,len,hz){
    assert.deepEqual([ch,len,hz],[1,2184,24000]);
    const samples=new Float32Array(len);
    return {getChannelData:()=>samples,samples};
@@ -31,7 +39,22 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
    pick();pick();await tick();
    assert.equal(starts.length,n+1);assert.deepEqual(starts[n],[0]);
  }
- for(const k of ['lamp','cloud','nian','lantern','wish','seal','send','tap','page']){
+ const random=Math.random;
+ try{
+   for(let i=0;i<5;i++){
+     Math.random=()=>(i+.5)/5;
+     ctx.currentTime+=1;
+     const t=ctx.currentTime+.01,f=1046*2**(i*2/12),n=starts.length;
+     a.cue('lamp',5-i);a.cue('lamp',5-i);await tick();
+     assert.equal(starts.length,n);
+     assert.equal(notes.length,2*(i+1));
+     const pair=notes.slice(-2);
+     assert.deepEqual(pair.map(o=>[o.type,o.hz,o.startAt,o.stopAt]),[
+       ['triangle',f,t,t+.5+.02],['sine',f*2.01,t+.01,t+.01+.35+.02]]);
+     assert.deepEqual(ramps.slice(-4),[[.06,t+.006],[.0005,t+.5],[.025,t+.01+.006],[.0005,t+.01+.35]]);
+   }
+ }finally{Math.random=random}
+ for(const k of ['cloud','nian','lantern','wish','seal','send','tap','page']){
    ctx.currentTime+=1;const n=starts.length;a.cue(k,2);a.cue(k,2);await tick();assert.equal(starts.length,n+1);
  }
  for(const [i,rate] of [.84,1,1.26].entries()){
@@ -49,7 +72,7 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  assert.deepEqual(changes,before);
  assert.equal(starts.filter(x=>x[1]===1.14&&x.length===2).length,1);
  const n=starts.length;a.block(true);click();ctx.currentTime++;a.cue('lamp');await tick();
- assert.equal(starts.length,n);assert.equal(saved,'2');assert.equal(a.enabled(),false);
+ assert.equal(notes.length,10);assert.equal(starts.length,n);assert.equal(saved,'2');assert.equal(a.enabled(),false);
  a.block(false);assert.equal(a.enabled(),true);
  document.hidden=true;events.visibilitychange();assert.equal(a.enabled(),false);
  document.hidden=false;events.visibilitychange();assert.equal(a.enabled(),true);
