@@ -5,7 +5,7 @@
   'use strict';
   const CFG = window.NYS_CONFIG || {}, P = CFG.ph || {};
   const off = { capture() {}, set() {} };
-  if (!P.key || CFG.mock || (new URLSearchParams(location.search).get('play')==='1' && !new URLSearchParams(location.search).has('s'))) { window.NYS_TRACK = off; return; }
+  if (!P.key || CFG.mock) { window.NYS_TRACK = off; return; }
 
   const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
   let id = null;

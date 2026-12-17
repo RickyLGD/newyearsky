@@ -7,12 +7,6 @@
 /* 语言切换：夜空正上方一颗小圆钮，和仓库里的“全部”同一个样子 */
 .lang-btn { position: absolute; z-index: 8; left: 50%; top: calc(14px + var(--st)); translate: -50% 0; min-width: 44px; min-height: 30px; padding: 4px 12px 3px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--paper); color: var(--ink); font: 400 13px/1.3 var(--han); letter-spacing: .06em; box-shadow: 2px 2px 0 var(--ink); }
 .lang-btn::before { content: ''; position: absolute; inset: -8px -4px; }
-/* 测试开关：只有 ?dev= 时出现 */
-.dev-bar { position: absolute; z-index: 9; left: 16px; bottom: calc(178px + var(--sb)); display: flex; gap: 6px; align-items: center; padding: 4px 6px; background: rgba(29, 26, 23, .82); border-radius: 8px; font: 700 11px -apple-system, "PingFang SC", sans-serif; color: #f2e6cf; white-space: nowrap; }
-.dev-bar[hidden] { display: none; }
-.dev-bar b { color: #e8a93a; letter-spacing: .1em; }
-.dev-bar button { padding: 4px 8px; border: 1px solid #6b6257; border-radius: 6px; background: #2a2622; color: #f2e6cf; font: inherit; }
-
 /* ===== 第 1 轮设计：只用原有五色和纸、墨线，不加新风格 ===== */
 /* 长按：除输入框外一律不弹系统菜单 */
 .stage, .stage * { -webkit-touch-callout: none; }
@@ -60,18 +54,6 @@ html[lang="en"] .cart[data-len] { font-size: 18px; }
 /* 仓库标题行：小字再清楚一点 */
 .depot-head span { color: #5e564c; }
 .dp-name { letter-spacing: .02em; }
-/* 开发面板（只在假后台模式出现）：右边一枚小签，点开才展开，不挡画面 */
-.mock-dev { position: absolute; z-index: 60; right: 0; top: calc(46% + var(--st)); font: 12px/1.4 -apple-system, "PingFang SC", sans-serif; color: #f2e6cf; -webkit-user-select: none; user-select: none; }
-.mock-dev[hidden] { display: none; }
-.md-tab { display: block; margin-left: auto; padding: 5px 7px; border: 0; border-radius: 6px 0 0 6px; background: rgba(29, 26, 23, .78); color: #e8a93a; font: 700 10px/1.2 -apple-system, sans-serif; letter-spacing: .06em; writing-mode: vertical-rl; }
-.mock-dev.open { left: 8px; }
-.mock-dev.open .md-tab { writing-mode: horizontal-tb; border-radius: 6px 6px 0 0; }
-.md-body { padding: 8px 10px 10px; background: rgba(29, 26, 23, .94); border-radius: 8px 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
-.md-body p { margin: 0; } .md-body b { color: #e8a93a; } .md-body code { color: #9fb6e8; }
-.md-row { display: flex; flex-wrap: wrap; gap: 5px; }
-.md-row button { padding: 5px 8px; border: 1px solid #6b6257; border-radius: 6px; background: #2a2622; color: #f2e6cf; font: inherit; }
-.md-row button.on { background: #e8a93a; color: #1d1a17; border-color: #e8a93a; font-weight: 700; }
-.md-row button.danger { border-color: #d8402b; color: #ef8f86; }
 /* 英文：大字距是给汉字用的，英文单词撑开就断行了 */
 html[lang="en"] .fuse { letter-spacing: .02em; font-size: 19px; }
 html[lang="en"] .c-top { letter-spacing: .12em; text-indent: .12em; font-size: 16px; }
@@ -259,9 +241,3 @@ html[lang="en"] .card-wrap.finale { padding-bottom: calc(196px + var(--sb)); } /
 .mini-link { display: none; margin: 6px auto 0; min-height: 44px; padding: 0 16px; border: 0; background: none; color: #8a6d4e; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .in-wx .mini-link { display: block; }
 .in-wx .linkbox { display: none; }
-
-.play-link{display:inline-flex;align-items:center;color:#a8301b;min-height:32px;margin:-7px 0;text-underline-offset:3px}
-body.quiz-demo #stage{height:calc(100% - 44px - env(safe-area-inset-bottom,0px))!important}
-#quizBar{margin:auto;display:flex;align-items:center;justify-content:space-evenly;max-width:480px;font:14px var(--song);background:var(--navy);color:var(--paper)}
-#quizBar small{color:#f4ca79}
-#quizBar a{display:flex;align-items:center;min-height:44px;color:inherit;text-decoration:none}

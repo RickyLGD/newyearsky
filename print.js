@@ -92,11 +92,7 @@
       chars.forEach((ch,i)=>line(ch,154,latin?414+i*65:478+(i-(chars.length-1)/2)*step,Math.min(46,step*.9),62,paperColor,heading,'center'));
     }
     rect(76,1459,369,369,paperColor);
-    if(window.NYS_CONFIG?.mock){
-      rect(136,1521,248,248,vermilion);
-      c.strokeStyle=paperColor;c.lineWidth=4;c.strokeRect(146,1531,228,228);
-      Array.from(en?'DEMO':'仅供预览').forEach((z,i)=>line(z,208+i%2*103,1596+Math.floor(i/2)*103,81,92,paperColor,heading,'center'));
-    }else qr(c,url);
+    qr(c,url);
     rect(456,1717,553,66,paperColor);
     line('三道选择题  ·  可匿名  ·  免打字',469,1751,33,510,ink);
     if(en){
@@ -199,7 +195,7 @@
     if(dlg.showModal) dlg.showModal(); else dlg.style.display='block';
     try {
       const motif=data.results?.blooms?.[0]||'yuan';
-      const images=!report?await Promise.all([loadImage('invite.webp'),window.NYS_CONFIG?.mock?null:loadQR()]):await Promise.all([woodblock(),loadImage(`fw/${motif}.png`),loadImage('nian.webp')]);
+      const images=!report?await Promise.all([loadImage('invite.webp'),loadQR()]):await Promise.all([woodblock(),loadImage(`fw/${motif}.png`),loadImage('nian.webp')]);
       if(!dlg.isConnected) return;
       const showTraits=document.createElement('input');
       showTraits.type='checkbox';

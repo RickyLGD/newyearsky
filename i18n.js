@@ -24,7 +24,7 @@ window.NYS_STR = {
     onlyOwner: '这些烟花，只有{owner}能放', waitZero: '零点一过才能放，再等等',
     needMsg: '先写一句祝福吧',
     tipOwnerAfter: '已放<em>{opened}</em>/{n}', tipOwnerBefore: '已收到<em>{n}</em>支',
-    calBefore: '距元旦', calDays: '天', calH: '时', calM: '分', calS: '秒', calFoot: '北京时间', calFootTest: '测试夜空',
+    calBefore: '距元旦', calDays: '天', calH: '时', calM: '分', calS: '秒', calFoot: '北京时间',
     calJan: '一月', calUnitAfter: '元旦 · 星期五', calYear: '二〇二七', calFootAfter: '宜 放烟花 看祝福',
     btnHold: '按住 · 点燃引信', btnInvite: '邀朋友来放烟花', btnMine: '邀对方回赠烟花', poster:'生成朋友圈邀请函', backSigns:'返回选烟花', btnFriend: '给{owner}放一支烟花', btnFriendShort: '放一支烟花进仓库', btnCreate: '开一片跨年夜空', btnCard: '先收下这张祝福',
     btnFinale: '再看一眼全家福', btnArming: '引信在烧…', btnUnsealing: '正在解封…',
@@ -52,12 +52,10 @@ window.NYS_STR = {
     err_not_found: '没找到这片夜空，链接可能不完整', err_message_required: '先写一句祝福吧', err_name_required: '先写一个昵称吧',
     err_is_owner: '这是你自己的夜空，邀朋友来放吧', err_bad_tube: '出了点问题，刷新再试', err_bad_shape: '出了点问题，刷新再试', err_bad_key: '出了点问题，刷新再试',
     notFound: '没找到这片夜空，你可以开一片自己的',
-    // 测试开关
     tipLoading: '正在打开夜空…', tipOwnerAllDone: '全部放完啦 · 共<em>{n}</em>支',
     emptyError: '连接失败',
     btnLoading: '正在打开…', btnRetry: '重新加载', btnBusy: '烟花升空中…', btnNext: '放下一支烟花',
     copiedShort: '已复制', sealTag: '零点启封', holdLonger: '按住别松手，等引信烧完',
-    devAfter: '假装到零点', devBefore: '回到零点前', devNew: '新测试夜空', devTag: '测试',
   },
   en: {
     langBtn: '中文',
@@ -83,7 +81,7 @@ window.NYS_STR = {
     onlyOwner: 'Only {owner} can launch these fireworks', waitZero: 'These open at midnight. Hang on!',
     needMsg: 'Write a wish first',
     tipOwnerAfter: '<em>{opened}</em>/{n} lit', tipOwnerBefore: '<em>{n}</em> received',
-    calBefore: 'New Year in', calDays: 'days', calH: 'h', calM: 'm', calS: 's', calFoot: 'Beijing time', calFootTest: 'Test sky',
+    calBefore: 'New Year in', calDays: 'days', calH: 'h', calM: 'm', calS: 's', calFoot: 'Beijing time',
     calJan: 'January', calUnitAfter: 'Friday', calYear: '2027', calFootAfter: 'Fireworks & wishes',
     btnHold: 'Hold to light the fuse', btnInvite: 'Invite friends', btnMine: 'Invite them back', poster:'Make an invitation poster', backSigns:'Back to choices', btnFriend: 'Leave {owner} a firework', btnFriendShort: 'Leave a firework', btnCreate: 'Make my sky', btnCard: 'Keep the wish first',
     btnFinale: 'See the keepsake card', btnArming: 'Fuse burning…', btnUnsealing: 'Unsealing…',
@@ -112,6 +110,5 @@ window.NYS_STR = {
     btnLoading: 'Opening…', btnRetry: 'Retry', btnBusy: 'Launching…', btnNext: 'Launch the next one',
     copiedShort: 'Copied', sealTag: 'Opens at 0:00', holdLonger: 'Keep holding until the fuse burns down',
     dsTitle_1: 'Collection · <em>1</em>',
-    devAfter: 'Pretend midnight', devBefore: 'Back before midnight', devNew: 'New test sky', devTag: 'TEST',
   },
 };

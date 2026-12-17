@@ -1,4 +1,4 @@
-// 我的跨年夜空 · 正式版页面逻辑：连后台、认身份、开夜空、邀请、切语言、测试开关。
+// 我的跨年夜空 · 正式版页面逻辑：连后台、认身份、开夜空、邀请、切语言。
 // 画面（场景、年兽、筒、烟花、音效）全在 index.html 和 core.js 里，这里不改观感。
 (function () {
   'use strict';
@@ -6,40 +6,20 @@
   const DEFAULT_UNLOCK = Date.UTC(2026, 11, 31, 16, 0, 0); // 北京时间 2027-01-01 00:00
 
   // ---------- 本机存储：所有键以 nys. 开头；读写失败（隐私模式等）就退回内存 ----------
-  // 假后台模式下，一台手机可以扮演好几个人：每个“身份”的钥匙存在各自的前缀下（nys.@f1. 是朋友 1），语言设置大家共用
-  const query=new URLSearchParams(location.search);
-  // A real invitation always wins. The sample never reads or persists account data.
-  const trial=!CFG.mock && query.get('play')==='1' && !query.has('s') && !query.has('new');
-  const sample={mine:null,midnight:0};
-  function trySky(fn,b) {
-    if(fn==='nys_add_firework'){
-      if(sample.mine)return {error:'already_sent'};
-      sample.mine={id:'sample',tube:b.p_tube,shape:b.p_shape,signer:b.p_signer,message:b.p_message,opened:false};
-      return {mine:sample.mine,count:1};
-    }
-    if(fn==='nys_mark_opened'&&sample.mine){sample.mine.opened=true;return {}}
-    if(fn!=='nys_get_sky')return {error:'network'};
-    const owner=!!sample.midnight;
-    return {id:'sample',owner_name:'Ricky',role:owner?'owner':'friend',count:sample.mine?1:0,
-      now:new Date().toISOString(),unlock_at:new Date(sample.midnight||Math.max(DEFAULT_UNLOCK,Date.now()+86400000)).toISOString(),
-      unlocked:owner,mine:owner?null:sample.mine,items:owner?[sample.mine]:null};
-  }
-  const MOCK = !!(CFG.mock && window.NYS_MOCK);
-  const persona = MOCK ? (localStorage.getItem('nysmock.persona') || 'me') : 'me';
-  const pre = (k) => 'nys.' + (persona !== 'me' && k !== 'lang' ? '@' + persona + '.' : '') + k;
+  const pre = k => 'nys.' + k;
   const mem = {};
   const store = {
-    get(k) { if(trial)return mem[k]??null; try { return localStorage.getItem(pre(k)); } catch (e) { return mem[k] ?? null; } },
-    set(k, v) { mem[k] = v; if(trial)return; try { localStorage.setItem(pre(k), v); } catch (e) {} },
+    get(k) { try { return localStorage.getItem(pre(k)); } catch (e) { return mem[k] ?? null; } },
+    set(k, v) { mem[k] = v; try { localStorage.setItem(pre(k), v); } catch (e) {} },
   };
   const sess = {
-    get(k) { if(trial)return null; try { return sessionStorage.getItem('nys.' + k); } catch (e) { return null; } },
-    set(k, v) { if(trial)return; try { sessionStorage.setItem('nys.' + k, v); } catch (e) {} },
+    get(k) { try { return sessionStorage.getItem('nys.' + k); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem('nys.' + k, v); } catch (e) {} },
   };
   const randHex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
 
   // ---------- 语言 ----------
-  const qs = query;
+  const qs = new URLSearchParams(location.search);
   let lang = qs.get('lang') === 'en' || qs.get('lang') === 'zh' ? qs.get('lang') : store.get('lang') || (/^zh/i.test(navigator.language || 'zh') ? 'zh' : 'en');
   if (qs.get('lang') === 'en' || qs.get('lang') === 'zh') store.set('lang', lang);
   function t(key, vars) {
@@ -51,20 +31,17 @@
   }
   const fill = (s, vars) => (vars ? String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m)) : s);
 
-  // ---------- 网址：?s=夜空编号；?dev=测试钥匙。所有人的链接都一个样，主人就是开夜空的那台手机 ----------
-  let skyId = trial ? 'sample' : (qs.get('s') || '').toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 10) || null;
-  if (CFG.allowDev && qs.get('dev')) sess.set('dev', qs.get('dev'));
-  const devKey = CFG.allowDev ? sess.get('dev') : null;
-  // 网址里只留 ?s=（和 ?lang=），测试钥匙不留，免得转发时带出去
+  // Public links carry the sky ID only.
+  let skyId = (qs.get('s') || '').toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 10) || null;
+  if (skyId === 'ricky8sky' || skyId === 'sample') skyId = null;
   function cleanUrl() {
     const u = new URL(location.href); u.hash = ''; u.search = '';
-    if(trial){u.searchParams.set('v','33');u.searchParams.set('play','1');}
-    else if (skyId) u.searchParams.set('s', skyId);
+    if (skyId) u.searchParams.set('s', skyId);
     if (qs.get('lang')) u.searchParams.set('lang', lang);
     history.replaceState(null, '', u.pathname + u.search);
   }
   cleanUrl();
-  const baseUrl = () => location.origin + location.pathname;
+  const baseUrl = () => new URL('sky.html', location.href).href;
   const skyUrl = (id) => baseUrl() + '?s=' + id;
 
   let friendKey = store.get('friend');
@@ -74,7 +51,7 @@
   // 两条路：先走自己域名上的转发（国内连得上），转发不存在或不通就直连 Supabase。走通的那条记在本次会话里，下次直接用。
   const ROUTES = [CFG.api ? { via: 'proxy', url: (fn) => `${CFG.api}/${fn}` } : null, { via: 'direct', url: (fn) => `${CFG.url}/rest/v1/rpc/${fn}` }].filter(Boolean);
   let route = Math.min(+(sess.get('route') || 0) || 0, ROUTES.length - 1);
-  const track = (ev, p) => { if(trial)return; try { window.NYS_TRACK && NYS_TRACK.capture(ev, p); } catch (e) {} };
+  const track = (ev, p) => { try { window.NYS_TRACK && NYS_TRACK.capture(ev, p); } catch (e) {} };
   async function rpcOnce(i, fn, body, ms) {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), ms);
     try {
@@ -87,15 +64,13 @@
     } catch (e) { return { retry: true }; } finally { clearTimeout(timer); }
   }
   async function rpc(fn, body) {
-    if(trial)return trySky(fn,body);
-    if (MOCK) return window.NYS_MOCK.rpc(fn, body); // 假后台：一个请求都不发
-    if (CFG.mock) return { error: 'network' }; // 开了 mock 但 mock.js 没加载：宁可报错也不连真库
+    if (CFG.mock) return { error: 'network' };
     for (let k = 0; k < ROUTES.length; k++) {
       const i = (route + k) % ROUTES.length;
       const res = await rpcOnce(i, fn, body, k === 0 && ROUTES.length > 1 ? 7000 : 12000);
       if (res.retry) continue;
       if (i !== route) { route = i; sess.set('route', String(i)); }
-      if (!trial && window.NYS_TRACK) NYS_TRACK.set({ via: ROUTES[i].via });
+      if (window.NYS_TRACK) NYS_TRACK.set({ via: ROUTES[i].via });
       return res.data;
     }
     track('rpc_failed', { fn });
@@ -108,7 +83,7 @@
 
   // ---------- 状态 ----------
   // sawCount：这台设备在主人/朋友视角下陪着数过倒数（零点前至少跳过一次），零点才演完整版；cheerUntil：大印章盖着时年兽只跳不说
-  const app = { mode: skyId ? 'loading' : 'landing', data: null, offset: 0, rtt: Infinity, unlockAt: DEFAULT_UNLOCK, isTest: false, sawCount: false, zeroAt: 0, cheerUntil: 0 };
+  const app = { mode: skyId ? 'loading' : 'landing', data: null, offset: 0, rtt: Infinity, unlockAt: DEFAULT_UNLOCK, sawCount: false, zeroAt: 0, cheerUntil: 0 };
   const nowMs = () => Date.now() + app.offset;
   const toItem = (f, mine) => {
     f=SkySigns.unseal(f);
@@ -192,8 +167,7 @@
       set('cart', esc(cartTxt));
       const cart=document.getElementById('cart'),len=[...cartTxt].length>13?'xl':[...cartTxt].length>9?'l':'';
       if(cart.dataset.len!==len)cart.dataset.len=len;
-      const offerTrial=!MOCK&&!trial&&(app.mode==='landing'||(app.mode==='owner'&&!o.n));
-      const tip = offerTrial ? `<a class="play-link" href="sky.html?v=33&play=1&amp;lang=${lang}">${lang==='zh'?'试玩三道题 →':'Try the quiz →'}</a>` : loading ? esc(t('tipLoading')) : landing || o.view !== 'owner' ? ''
+      const tip = loading ? esc(t('tipLoading')) : landing || o.view !== 'owner' ? ''
         : unsealing ? t('tipUnsealing', { n: o.n })
         : !o.n ? '' : !o.after ? t('tipOwnerBefore', { n: o.n })
         : o.opened >= o.n ? `<button class="depot-finale" type="button">${t('tipOwnerAllDone', { n: o.n })}</button>`
@@ -205,12 +179,12 @@
       if (!document.getElementById('signs')) say(o);
       if (last10(o)) { // 最后 10 秒：黄历的大数字换成秒数，每跳一下放大再弹回
         set('calHead', esc(t('calBefore'))); set('calNum', String(+o.s)); set('calUnit', esc(t('calSecs')));
-        set('calTime', esc(t('calLast'))); set('calFoot', esc(app.isTest ? t('calFootTest') : t('calFoot')));
+        set('calTime', esc(t('calLast'))); set('calFoot', esc(t('calFoot')));
         if (lastSec !== o.s) { lastSec = o.s; const n = document.getElementById('calNum');
           if (n.animate) n.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.3, 1.5, .5, 1)' }); }
       } else if (!newYear) {
         set('calHead', esc(t('calBefore'))); set('calNum', o.d); set('calUnit', esc(t('calDays')));
-        set('calTime', `${o.h}<small>${t('calH')}</small>${o.m}<small>${t('calM')}</small>${o.s}<small>${t('calS')}</small>`); set('calFoot', esc(app.isTest ? t('calFootTest') : t('calFoot')));
+        set('calTime', `${o.h}<small>${t('calH')}</small>${o.m}<small>${t('calM')}</small>${o.s}<small>${t('calS')}</small>`); set('calFoot', esc(t('calFoot')));
       } else {
         set('calHead', esc(t('calJan'))); set('calNum', '1'); set('calUnit', esc(t('calUnitAfter'))); set('calTime', esc(t('calYear'))); set('calFoot', esc(t('calFootAfter')));
       }
@@ -218,7 +192,7 @@
       const friendBtn = [...(o.owner || '')].length <= (lang === 'en' ? 8 : 5) ? t('btnFriend', { owner: o.owner }) : t('btnFriendShort');
       set('mainBtn', esc(loading ? t('btnLoading') : failed ? t('btnRetry') : landing ? t('btnCreate')
         : owner ? (unsealing ? t('btnUnsealing') : o.armed ? t(o.arming ? 'btnArming' : 'btnHold') : o.busy && o.card ? t('btnCard') : o.busy ? t('btnBusy') : left > 0 ? t('btnNext') : o.after && o.n ? t('btnFinale') : t('btnInvite'))
-        : o.depositing ? t('sending') : o.mine ? (trial?(lang==='zh'?'到零点，看我的烟花':'Jump to midnight'):t('btnMine')) : friendBtn));
+        : o.depositing ? t('sending') : o.mine ? t('btnMine') : friendBtn));
       const mb = document.getElementById('mainBtn'); mb.disabled=!!o.depositing; mb.classList.toggle('is-wait', o.depositing || loading || unsealing || (owner && !!o.busy)); mb.classList.toggle('is-hold', owner && !!o.armed);
     },
     async add(d) {
@@ -298,7 +272,7 @@
     }
     // 校准本机时间：服务器的“现在”大约是请求来回的正中间；只信来回最快的那一次（网慢时那次误差大）
     if (t1 - t0 <= app.rtt) { app.rtt = t1 - t0; app.offset = Date.parse(r.now) - (t0 + t1) / 2; }
-    app.data = r; app.unlockAt = Date.parse(r.unlock_at); app.isTest = !!r.is_test;
+    app.data = r; app.unlockAt = Date.parse(r.unlock_at);
     if (!r.unlocked && nowMs() < app.unlockAt) { app.zeroAt = 0; if (zeroPoll > 0) clearInterval(zeroPoll); zeroPoll = null; } // 回到零点前（测试开关）：下次到零点再算一次
     if (r.unlocked && zeroPoll) { if (zeroPoll > 0) clearInterval(zeroPoll); zeroPoll = null; }
     app.mode = r.role === 'owner' ? 'owner' : 'friend';
@@ -317,7 +291,7 @@
       if(next>=0)warmBloom(items[next],next);
     }
     if (firstLoad) {
-      if (!trial && window.NYS_TRACK) NYS_TRACK.set({ sky_id: skyId, role: app.mode });
+      if (window.NYS_TRACK) NYS_TRACK.set({ sky_id: skyId, role: app.mode });
       track('sky_view', { role: app.mode, unlocked: !!r.unlocked, count: r.count || 0, already_sent: !!r.mine, load_ms: t1 - t0, just_made: justMade });
     }
     if (window.SkyMotion && SkyMotion.setLively) SkyMotion.setLively(app.mode === 'friend' && r.unlocked);
@@ -329,7 +303,6 @@
       // 零点后才新开的夜空：开它的人不演。陪着数过倒数、只是后台先回了话：照样演完整版。其他（零点后才第一次打开）：迟到版
       if (!justMade) celebrate(app.sawCount ? 'full' : 'late'); // 同步演：迟到版的“元旦快乐！”直接顶替平常那句，不先闪一下
     }
-    devBar(); mockDev();
   }
   // 零点仪式。full：陪着数到零点的人——撕页、朱红大印章、年兽跳、孔明灯、流星；late：零点后才第一次打开——只有灯、跳和一句“元旦快乐”
   // 不放烟花（烟花一次只放一支、只放朋友的）
@@ -343,7 +316,7 @@
         const page = document.createElement('div');
         page.className = 'cal cal-tear'; page.setAttribute('aria-hidden', 'true');
         page.innerHTML = `<div class="cal-head">${esc(t('calBefore'))}</div><div class="cal-num">0</div><div class="cal-unit">${esc(t('calSecs'))}</div>`
-          + `<div class="cal-time">${esc(t('calLast'))}</div><div class="cal-foot">${esc(app.isTest ? t('calFootTest') : t('calFoot'))}</div>`;
+          + `<div class="cal-time">${esc(t('calLast'))}</div><div class="cal-foot">${esc(t('calFoot'))}</div>`;
         // 撕口：上沿一排不齐的锯齿（夹子那一截留在原处）
         const zz = []; for (let k = 0; k <= 14; k++) zz.push(`${(k / 14 * 100).toFixed(1)}% ${[3, 9, 1, 7, 4, 10, 2, 8, 5, 1, 9, 3, 7, 2, 6][k]}px`);
         page.style.clipPath = `polygon(${zz.join(',')}, 100% 100%, 0 100%)`;
@@ -396,19 +369,12 @@
       submit:sky.sendSign,manual:sky.customize,close:()=>{sky.tick();$('mainBtn').focus({preventScroll:true})}});
   }
   function landing() {
-    app.mode = 'landing'; app.unlockAt = DEFAULT_UNLOCK; app.isTest = false; document.title = t('docTitle');
-    if (!trial && window.NYS_TRACK) NYS_TRACK.set({ role: 'none', sky_id: null });
+    app.mode = 'landing'; app.unlockAt = DEFAULT_UNLOCK; document.title = t('docTitle');
+    if (window.NYS_TRACK) NYS_TRACK.set({ role: 'none', sky_id: null });
     track('landing_view', { has_own_sky: !!store.get('mine') });
     sky.load({ view: 'owner', owner: '', count: 0, after: false, items: [] });
-    devBar(); mockDev();
   }
   function goMySky() {
-    if(trial){
-      sample.midnight=Date.now()-1000;
-      app.sawCount=false;
-      refresh();
-      return;
-    }
     const mine = store.get('mine');
     // 自己还没有夜空：回首页并直接弹出“开一片跨年夜空”，少点一下
     track('return_invite_start');
@@ -440,9 +406,7 @@
       <p class="wx-guide-text"><span data-t="wxStep1"></span><br><span class="wx-sub" data-t="wxStep2"></span></p>
       <button class="pill" type="button" data-t="wxGot"></button>
     </div>
-    <button class="lang-btn" id="langBtn" type="button"></button>
-    <div class="dev-bar" id="devBar" hidden></div>
-    <div class="mock-dev" id="mockDev" hidden></div>`);
+    <button class="lang-btn" id="langBtn" type="button"></button>`);
   const $ = (id) => document.getElementById(id);
   $('sgReset').onclick=()=>{
     if($('fuse').disabled)return;
@@ -476,7 +440,7 @@
     const name = $('ownerName').value.trim();
     if (!name) return fieldErr($('ownerName'), $('nameErr'), t('err_name_required'));
     if (creating) return; creating = true; $('createBtn').querySelector('span').textContent = t('creating');
-    const r = await rpc('nys_create_sky', { p_name: name, p_lang: lang, p_dev: devKey });
+    const r = await rpc('nys_create_sky', { p_name: name, p_lang: lang, p_dev: null });
     creating = false; $('createBtn').querySelector('span').textContent = t('createGo');
     if (r.error) track('create_failed', { error: r.error });
     if (r.error) return /^(too_long|blocked|name_required)$/.test(r.error) ? fieldErr($('ownerName'), $('nameErr'), t('err_' + r.error)) : sky.toast(t('err_' + r.error), 3200);
@@ -497,7 +461,6 @@
     skyPrint({owner:app.data.owner_name,results:SkySigns.results(sky.st.items.filter(x=>x.opened))});
   });
   function openShare() {
-    if(trial){window.top.location.href='sky.html?lang='+lang;return}
     const to=qs.has('reply')?sess.get('returnTo'):null;
     if(to)sess.set('returnTo','');
     $('shareWrap').querySelector('h2').textContent=to?(lang==='zh'?'邀请 '+to+' 回赠':'Invite '+to+' back'):t('shareTitle');
@@ -541,18 +504,7 @@
 
 
   // ---------- 语言 ----------
-  if(trial){
-    document.body.classList.add('quiz-demo');
-    document.body.insertAdjacentHTML('beforeend','<nav id="quizBar"><small></small><a id="again"></a><a target="_top" id="realSky"></a></nav>');
-  }
   function applyLang() {
-    if(trial){
-      $('quizBar').firstElementChild.textContent=lang==='zh'?'试玩 · 不会发送':'Demo · not sent';
-      $('again').textContent=lang==='zh'?'重玩':'Replay';
-      $('again').href='sky.html?v=33&play=1&lang='+lang;
-      $('realSky').textContent=lang==='zh'?'建我的夜空 →':'My sky →';
-      $('realSky').href='sky.html?lang='+lang;
-    }
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
     $('langBtn').textContent = t('langBtn');
     $('signs')?.relabel();
@@ -562,65 +514,9 @@
     document.querySelectorAll('[data-ta]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.ta)));
     if (app.data && app.mode !== 'landing') document.title = t('docTitleSky', { owner: app.data.owner_name });
     else document.title = t(app.mode === 'loading' || app.mode === 'error' ? 'docTitleLoading' : 'docTitle'); // 打开别人的链接还没拿到名字时，别写“我的”
-    sayKey = ''; sky.relabel(); devBar(); mockDev();
+    sayKey = ''; sky.relabel();
   }
   $('langBtn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; store.set('lang', lang); applyLang(); track('lang_switch', { to: lang }); });
-
-  // ---------- 测试开关（只在 ?dev=测试钥匙 时出现，正式版 allowDev=false 就整个没有）----------
-  function devBar() {
-    const bar = $('devBar'); if (!devKey) return (bar.hidden = true);
-    bar.hidden = false;
-    const canFlip = app.mode === 'owner' && app.isTest;
-    bar.innerHTML = `<b>${esc(t('devTag'))}</b>` + (canFlip ? `<button data-dev="after">${esc(t('devAfter'))}</button><button data-dev="before">${esc(t('devBefore'))}</button>` : '') + `<button data-dev="new">${esc(t('devNew'))}</button>`;
-  }
-  $('devBar').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-dev]'); if (!b) return;
-    if (b.dataset.dev === 'new') { skyId = null; cleanUrl(); landing(); return openCreate(true); }
-    const r = await rpc('nys_dev_set_unlock', { p_id: skyId, p_owner_key: store.get('owner.' + skyId), p_dev: devKey, p_unlocked: b.dataset.dev === 'after' });
-    if (r.error) return sky.toast(r.error);
-    refresh();
-  });
-
-  // ---------- 假后台的开发面板（只在 mock 模式出现）：切身份、假装到零点、塞示例烟花、断网、清空 ----------
-  let devOpen = sess.get('mockdev') === '1';
-  function mockDev() {
-    const el = $('mockDev'); if (!MOCK) return; el.hidden = false;
-    const who = persona === 'me' ? '我' : '朋友 ' + persona.slice(1);
-    const role = app.mode === 'owner' ? '主人' : app.mode === 'friend' ? '朋友' : app.mode === 'landing' ? '首页' : app.mode;
-    const at = skyId && window.NYS_MOCK.unlockAt(skyId), after = at != null && Date.now() >= at;
-    const off = localStorage.getItem('nysmock.offline') === '1', muted = localStorage.getItem('nysmock.mute') === '1';
-    const slow = localStorage.getItem('nysmock.slow') === '1', drop = localStorage.getItem('nysmock.droprsp') === '1';
-    el.classList.toggle('open', devOpen);
-    el.innerHTML = `<button class="md-tab" data-md="toggle">DEV · ${esc(who)}</button>` + (devOpen ? `<div class="md-body">
-      <p>身份：<b>${esc(who)}</b> · 在这片夜空是 <b>${esc(role)}</b>${skyId ? ` · <code>${esc(skyId)}</code>` : ''}</p>
-      <div class="md-row"><button data-md="me"${persona === 'me' ? ' class="on"' : ''}>我（主人）</button><button data-md="friend"${persona !== 'me' ? ' class="on"' : ''}>朋友</button><button data-md="newfriend">换个新朋友</button></div>
-      ${skyId ? `<p>时间：${after ? '<b>零点已过</b>' : '零点前'}</p>
-      <div class="md-row"><button data-md="after">假装到零点</button><button data-md="soon">10 秒后零点</button><button data-md="before">回到零点前</button></div>
-      <div class="md-row"><button data-md="recheer">重看零点仪式</button><button data-md="late">看迟到版</button></div>
-      <div class="md-row"><button data-md="seed" data-n="3">塞 3 支</button><button data-md="seed" data-n="12">塞 12 支</button><button data-md="seed" data-n="40">塞 40 支</button></div>` : '<p>先开一片夜空，才能切时间、塞烟花。</p>'}
-      <div class="md-row"><button data-md="slow"${slow ? ' class="on"' : ''}>慢网 3 秒</button><button data-md="droprsp"${drop ? ' class="on"' : ''}>下次丢回包</button></div>
-      <div class="md-row"><button data-md="offline"${off ? ' class="on"' : ''}>${off ? '已断网' : '模拟断网'}</button><button data-md="mute"${muted ? ' class="on"' : ''}>${muted ? '已静音' : '静音'}</button><button data-md="home">回首页</button></div>
-      <div class="md-row"><button data-md="wipe" class="danger">清空重来</button></div></div>` : '');
-  }
-  if (MOCK && localStorage.getItem('nysmock.mute') === '1') Sky.mute(true);
-  if (MOCK) $('mockDev').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-md]'); if (!b) return;
-    const k = b.dataset.md, here = () => (skyId ? skyUrl(skyId) : baseUrl()) + (lang === 'en' ? (skyId ? '&' : '?') + 'lang=en' : '');
-    const as = (p) => { localStorage.setItem('nysmock.persona', p); location.href = here(); };
-    if (k === 'toggle') { devOpen = !devOpen; sess.set('mockdev', devOpen ? '1' : '0'); return mockDev(); }
-    if (k === 'me') return as('me');
-    if (k === 'friend') return as(persona !== 'me' ? persona : localStorage.getItem('nysmock.lastFriend') || 'f1');
-    if (k === 'newfriend') { const n = +(localStorage.getItem('nysmock.friends') || 0) + 1; localStorage.setItem('nysmock.friends', n); localStorage.setItem('nysmock.lastFriend', 'f' + n); return as('f' + n); }
-    if (k === 'after' || k === 'before' || k === 'soon') { window.NYS_MOCK.setUnlock(skyId, k === 'after' ? Date.now() - 1000 : k === 'soon' ? Date.now() + 10000 : DEFAULT_UNLOCK); return refresh(); }
-    if (k === 'seed') { const n = window.NYS_MOCK.seed(skyId, +b.dataset.n, lang); sky.toast('塞进 ' + n + ' 支示例烟花'); return refresh(); }
-    if (k === 'recheer') { store.set('cheer.' + skyId, ''); app.zeroAt = 0; window.NYS_MOCK.setUnlock(skyId, Date.now() + 12000); return refresh(); } // 12 秒后零点：正好看到最后 10 秒
-    if (k === 'late') { store.set('cheer.' + skyId, ''); app.sawCount = false; app.unlockAt = nowMs() - 60000; window.NYS_MOCK.setUnlock(skyId, Date.now() - 60000); return refresh(); } // 零点后才第一次打开（本机时间也先拨过去，免得等回包时又“数过一次倒数”）
-    if (k === 'slow' || k === 'droprsp') { const key = 'nysmock.' + k; localStorage.setItem(key, localStorage.getItem(key) === '1' ? '0' : '1'); return mockDev(); }
-    if (k === 'offline') { localStorage.setItem('nysmock.offline', localStorage.getItem('nysmock.offline') === '1' ? '0' : '1'); return mockDev(); }
-    if (k === 'mute') { const m = localStorage.getItem('nysmock.mute') !== '1'; localStorage.setItem('nysmock.mute', m ? '1' : '0'); Sky.mute(m); return mockDev(); }
-    if (k === 'home') { location.href = baseUrl() + '?new=1' + (lang === 'en' ? '&lang=en' : ''); return; }
-    if (k === 'wipe') { if (!confirm('清空假后台里所有夜空、烟花和身份？')) return; const l = store.get('lang'); window.NYS_MOCK.wipe(); if (l) localStorage.setItem('nys.lang', l); location.href = baseUrl(); }
-  });
 
   // ---------- 开始 ----------
   if (skyId) app.mode = 'loading';
@@ -628,7 +524,7 @@
   if (skyId) refresh();
   else {
     const mine = store.get('mine');
-    if (mine && store.get('owner.' + mine) && !qs.has('new') && !devKey) { skyId = mine; app.mode = 'loading'; document.title = t('docTitleLoading'); cleanUrl(); sky.tick(); refresh(); }
+    if (mine && store.get('owner.' + mine) && !qs.has('new')) { skyId = mine; app.mode = 'loading'; document.title = t('docTitleLoading'); cleanUrl(); sky.tick(); refresh(); }
     else { landing(); if (qs.has('new')) setTimeout(() => openCreate(false), 450); }
   }
   // 页面开着时，每 30 秒悄悄更新一次（主人能看到新放进来的筒）；切回页面时也更新。失败了不提示
