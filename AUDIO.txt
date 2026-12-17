@@ -1,4 +1,4 @@
-NewYearSky V13 — interaction sounds. rubberduck — 100 CC0 SFX, wooded_box_open, bell_01, plop_02, paper_03, wooden_01, wooden_02, hit_02 (.ogg) (trimmed, level adjusted).
+NewYearSky V26 — interaction sounds. rubberduck — 100 CC0 SFX, wooded_box_open, bell_01, plop_02, paper_03, wooden_01, wooden_02, hit_02, explosion, glass_02, switch_01, switch_02, paper_01, plop_01, bell_02, wooden_03 (.ogg) (trimmed, level adjusted).
 https://opengameart.org/content/100-cc0-sfx
 https://creativecommons.org/publicdomain/zero/1.0/
 Music after first interaction: Chinese New Year — StockMusic. Pixabay Content License. Transcoded for web playback. Content ID registered.

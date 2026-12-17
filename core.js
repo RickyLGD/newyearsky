@@ -207,7 +207,10 @@
     // ---------- 尺寸 ----------
     let W = 0, H = 0;
     function resize() {
-      const r = stage.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const r = stage.getBoundingClientRect();
+      // Bound fill cost on tablets and low-memory devices.
+      const limit=window.navigator?.deviceMemory<=4?2:3;
+      const dpr=Math.min(window.devicePixelRatio||1,limit,Math.max(1,Math.sqrt(3200000/Math.max(1,r.width*r.height))));
       if (W === r.width && H === r.height && cv.width===Math.floor(W*dpr)) return;
       W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       fws.forEach((f) => place(f));
@@ -307,7 +310,7 @@
     // 炸开时画面一震。用 Web Animations 直接动，不用强制整页重新排版（那会在炸开那一帧卡一下）
     const frameEl = stage.querySelector('.frame');
     function shake() {
-      if (frameEl && frameEl.animate) frameEl.animate([{ transform: 'none' }, { transform: 'translate(1.5px, 2px)', offset: 0.2 }, { transform: 'translate(-1px, -1px)', offset: 0.5 }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
+      if (frameEl && frameEl.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) frameEl.animate([{ transform: 'none' }, { transform: 'translate(1.5px, 2px)', offset: 0.2 }, { transform: 'translate(-1px, -1px)', offset: 0.5 }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
     }
     function frame(now) {
       pendingFrame = 0;
@@ -330,7 +333,9 @@
         T.rocket(ctx, f, q, rx, ry, f.at);
         if (p >= 1) { f.burst = f.born + f.dur; if (f.auto) setTimeout(() => { if (fws.includes(f)) openCard(f.i); }, 2300); boom(); buzz(25); shake(); }
       }
-      wakeFrame();
+      // When the letter covers a settled bloom, keep its last frame.
+      // closeCard wakes the canvas for the exit fade.
+      if(!T.depot||$('#cardWrap').hidden||fws.some(f=>!f.burst||f.out))wakeFrame();
     }
 
     // ---------- 状态刷新 ----------
@@ -345,7 +350,7 @@
       const s = Math.ceil(ms / 1000), p2 = (v) => String(v).padStart(2, '0');
       T.tick({ d: String(Math.floor(s / 86400)), h: p2(Math.floor((s % 86400) / 3600)), m: p2(Math.floor((s % 3600) / 60)), s: p2(s % 60), zero: ms === 0, arming: !!st.arming,
         after: st.after, n: st.view === 'owner' ? st.items.length : st.count, armed: !!st.armed, busy: !!st.busy, card: !$('#cardWrap').hidden,
-        mine: st.items.filter((x) => x.mine && !x.landing).length, opened: st.items.filter((x) => x.opened).length, view: st.view, owner: st.owner });
+        depositing: st.view==='friend' && st.items.some(x=>x.mine&&x.landing), mine: st.items.filter((x) => x.mine && !x.landing).length, opened: st.items.filter((x) => x.opened).length, view: st.view, owner: st.owner });
     }
     // 对齐整秒：每次在“剩余毫秒数”刚跨过整千之后 8ms 跳，倒数和零点都不会晚最多 1 秒（setInterval 1000 和整秒不对齐）
     (function loop() { if (!st.after) tick(); const ms = T.target() - T.now(); setTimeout(loop, ms > 0 ? (ms % 1000) + 8 : 1000); })();
@@ -461,9 +466,52 @@
         if (!f) return fire(i);
         if (f.burst) { f.flash = performance.now(); tg.classList.remove('fired'); void tg.getBoundingClientRect(); tg.classList.add('fired'); return void setTimeout(() => openCard(i), 380); }
         return; }
-      const hit = document.elementsFromPoint(e.clientX, e.clientY).some((el) => el.closest && el.closest('.nian'));
-      if (hit) { sound?.cue('nian'); document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('boing'); void n.getBoundingClientRect(); n.classList.add('boing'); }); buzz(10); }
     });
+
+    // Only a direct tap on the cub counts. Never hit-test through a sheet.
+    const cub=stage.querySelector('.sprites .nian');
+    if(cub){
+      const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+      let lastPet=-Infinity,combo=0,hop;
+      function pet(){
+        const now=performance.now();
+        if(st.arming||st.busy||now-lastPet<155||!$('#cardWrap').hidden)return;
+        combo=now-lastPet<1050?(combo+1)%3:0;
+        lastPet=now;
+        sound?.cue('nian',combo);
+        buzz(8);
+        if(!cub.animate)return;
+        hop?.cancel();
+        hop=cub.animate(reduce.matches?[{opacity:.72},{opacity:1}]:[
+          {transform:'none'},
+          {transform:'scale(1.04,.94)',offset:.18},
+          {transform:'translateY(-'+[4,7,11][combo]+'px)',offset:.47},
+          {transform:'scale(1.025,.98)',offset:.82},
+          {transform:'none'}
+        ],{duration:reduce.matches?130:360,easing:'ease-out'});
+        if(reduce.matches)return;
+        const rays=combo===2?[[-48,-7],[-30,-29],[0,-38],[28,-28],[45,-9]]:[[combo?27:-27,-22]];
+        rays.forEach(([dx,dy],i)=>{
+          const star=document.createElementNS('http://www.w3.org/2000/svg','path');
+          star.setAttribute('d','M0 -7 Q1 -1 6 0 Q1 1 0 7 Q-1 1 -6 0 Q-1 -1 0 -7Z');
+          star.setAttribute('fill',i%2?'#f2e6cf':'#f6ba46');
+          star.setAttribute('pointer-events','none');
+          cub.parentNode.append(star);
+          const fx=star.animate([
+            {transform:'translate(0,-111px) scale(.25)',opacity:0},
+            {transform:'translate('+dx*.75+'px,'+(-111+dy*.75)+'px)',opacity:1,offset:.4},
+            {transform:'translate('+dx+'px,'+(-109+dy)+'px) scale(.5)',opacity:0}
+          ],{duration:540,easing:'ease-out'});
+          fx.onfinish=fx.oncancel=()=>star.remove();
+        });
+      }
+      cub.addEventListener('click',e=>{e.stopPropagation();pet()});
+      cub.addEventListener('keydown',e=>{
+        if(e.key!=='Enter'&&e.key!==' ')return;
+        e.preventDefault();
+        if(!e.repeat)pet();
+      });
+    }
 
     // ---------- 朋友放烟花 ----------
     const pick = { ink: 0, shape: 'ju' };
@@ -522,11 +570,10 @@
       $('#sheetWrap').hidden = true; $('#msg').value = ''; $('#sign').value = ''; countMsg(); stage.querySelectorAll('#quick button').forEach((x) => x.classList.remove('on'));
       // landing：筒还在飞，先不算“已经放了”（按钮、标题、“我的”都等落地以后再变）
       addItem(Object.assign({ mine: true, landing: 1 }, res.item));
-      const said = st.after ? t('putAfter', { owner: st.owner }) : t('putBefore', { owner: st.owner });
-      flyIn(from, st.items.length - 1, () => { setPose('cheer', 1800); toast(said, 3600); }, () => { st.count = count; });
+      flyIn(from, st.items.length - 1, () => { setPose('cheer', 1800); }, () => { st.count = count; });
     }
     // 放进仓库：筒从面板里它原来的位置飞起，划一道弧落进仓库自己的格子，落地压扁一下再弹回
-    // 时间线：0–820ms 筒飞、仓库那格空着、按钮不变；落地压扁弹回 + 年兽欢呼；再过 0.4 秒“我的”出现、标题和按钮一起换，按钮轻轻弹一下
+    // 时间线：0–640ms 筒飞、仓库那格空着、按钮不变；落地压扁弹回 + 年兽欢呼；再过 0.18 秒“我的”出现、标题和按钮一起换，按钮轻轻弹一下
     function flyIn(from, i, onLand, onSettle) {
       const it = st.items[i];
       const settle = () => { if (it) delete it.landing; if (onSettle) onSettle(); renderTubes(); tick(); };
@@ -541,7 +588,7 @@
         { transform: `translate(${dx}px, ${dy}px) scale(${k})` },
         { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 90}px) scale(${k * 1.15}) rotate(-12deg)`, offset: 0.45 },
         { transform: 'none' },
-      ], { duration: 820, easing: 'cubic-bezier(.35, .05, .35, 1)' });
+      ], { duration: 640, easing: 'cubic-bezier(.35, .05, .35, 1)' });
       a.onfinish = a.oncancel = () => {
         fly.remove(); if (it) it.landing = 2; renderTubes(); // 落地：筒出现，名字先不出
         const a2 = $(`#depotRow .dp[data-i="${i}"] .dp-art`);
@@ -550,7 +597,7 @@
         setTimeout(() => {
           settle();
           const b = $('#mainBtn'); if (b.animate) b.animate([{ transform: 'scale(.96)' }, { transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
-        }, 400);
+        }, 180);
       };
     }
     if (T.depot) { // 朋友只是把筒放进仓库，不会当场炸，所以点一下就行；“按住点燃”留给主人放烟花

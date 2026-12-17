@@ -116,24 +116,93 @@ window.SkySigns = (() => {
       chapters:['第一问','第二问','第三问','送烟花'],
       questions:[['你眼里的 @','是哪种朋友？'],['想送给 @','哪一份好运？'],['下次见到 @','想一起做什么？'],['给 @ 的','新年烟花']],
       anonymous:'匿名送出烟花', extra:'添句话或署名', back:'上一题', exit:'看夜空',
-      seal:'元旦零点，只有对方能拆开。', open:'这封祝福只有对方能读。', sending:'正在封存…',retry:'再试一次',
-      hints:['点选三次，送我一束烟花！','选哪一朵，就放哪一朵。','说好了，可要算数哦！']
+      sending:'正在封存…',retry:'再试一次',
     },
     en:{
       steps:['Friend','Wish','Plans'],
       chapters:['1 / 3','2 / 3','3 / 3','2027'],
       questions:[['Which one reminds you','of @?'],['What do you wish','for @?'],['Next time you see @,','what’s the plan?'],['A firework','for @']],
       anonymous:'Send anonymously',extra:'Add a note or sign',back:'Back',exit:'View sky',
-      seal:'Only they can read it after midnight.',open:'For their eyes only.',sending:'Sealing…',retry:'Retry',
-      hints:['Pick three to send a firework!','This is the burst they’ll see.','Make plans together!']
+      sending:'Sealing…',retry:'Retry',
     }
   };
-  // Two transparent 3x2 woodblock sheets. Wishes use the exact launch textures.
-  function art(step,i){
-    if(step===1)return `<img class="sg-bloom" alt="" decoding="async" data-bloom="${i}">`;
-    return `<span class="sg-print" aria-hidden="true" style="background-position:${i%3*50}% ${i<3?0:100}%"></span>`;
+  // Each cell is one full hand-drawn pose. The rest frame also serves
+  // as the still preview in the confirmation letter.
+  // [pose, exposure in ms]. Hold the expressive poses, pass through the transitions.
+  const beats=[
+    [[0,510],[1,275],[2,490],[3,315],[1,245]],
+    [[0,400],[1,190],[2,215],[3,265],[2,185],[3,240],[2,180],[1,205]],
+    [[0,540],[1,250],[2,290],[3,710],[2,285],[1,260]],
+    [[2,460],[0,365],[1,310],[2,235],[3,380],[2,195],[1,220]],
+    [[0,132],[1,114],[2,119],[3,143],[4,132],[5,114],[6,119],[7,143]],
+    [[3,890],[2,360],[0,460],[1,640],[2,400]],
+    [[0,445],[1,260],[2,240],[3,430],[2,255],[1,260]],
+    [[0,235],[1,240],[2,230],[3,235]],
+    [[0,560],[1,285],[2,245],[3,740]],
+    [[0,330],[1,190],[2,150],[3,110],[4,120],[5,110],[6,140],[7,240]],
+    [[2,285],[1,225],[2,195],[3,360],[2,205],[1,235],[0,340],[1,215]],
+    [[0,570],[1,305],[2,430],[3,580],[2,310],[1,285]]
+  ];
+  const connection=window.navigator?.connection;
+  const compact=connection?.saveData||/^(slow-)?2g$/.test(connection?.effectiveType);
+  const dense=!compact && (window.devicePixelRatio||1)>1.8;
+  const sheetRoot=dense?'hd/':'';
+  const sheet=n=>sheetRoot+'cels'+Math.floor(n/2)+'.webp';
+  // Sheet 2: two running rows then sleep. Sheet 4: photos then two basketball rows.
+  const tallSheet=n=>n===4||n===5||n===8||n===9;
+  function position(n,pose){
+    const row=(n===5?2:n%2)+Math.floor(pose/4);
+    return (pose%4)*100/3+'% '+row*(tallSheet(n)?50:100)+'%';
   }
-  function mount({owner,submit,manual,track,close,initial=[],isOpen,save}){
+  function still(n){
+    const size=tallSheet(n)?'background-size:400% 300%;':'';
+    return 'filter:url(#cel'+Math.floor(n/2)+');background-image:url("'+sheet(n)+'");'+size+'background-position:'+position(n,beats[n][0][0]);
+  }
+  // One frame clock for all six wish previews, independent of the main sky.
+  const bursts=new Set();
+  let clock=0;
+  function drawBursts(now){
+    clock=0;
+    bursts.forEach(draw=>draw(now));
+    if(bursts.size)clock=requestAnimationFrame(drawBursts);
+  }
+  const wishSpeed=.42;
+  function bloom(node,speed=wishSpeed){
+    const img=node.querySelector('img'),canvas=node.querySelector('canvas');
+    if(!img.complete||!img.naturalWidth||!node.isConnected)return;
+    const ctx=canvas.getContext('2d');if(!ctx)return;
+    node.stopBurst?.();
+    // Keep the original 224-unit motion coordinates on denser backing stores.
+    const side=dense?Math.max(224,Math.min(384,Math.ceil(canvas.getBoundingClientRect().width*window.devicePixelRatio))):224;
+    if(canvas.width!==side)canvas.width=canvas.height=side;
+    ctx.setTransform(side/224,0,0,side/224,0,0);
+    const i=+img.dataset.bloom;
+    const f={i,item:{bloom:images[i]},tx:112,ty:112,R:98,rnd:[0,0,0,(i+1)*.47]};
+    const start=performance.now();
+    let prev=-100;
+    img.style.opacity='0';
+    const stop=()=>{
+      bursts.delete(frame);
+      if(!bursts.size&&clock){cancelAnimationFrame(clock);clock=0}
+      ctx.clearRect(0,0,224,224);
+      img.style.opacity='';node.stopBurst=null;
+    };
+    node.stopBurst=stop;
+    const frame=now=>{
+      const a=Math.max(0,now-start)*speed/1000;
+      if(a>=.64||!node.isConnected||document.hidden)return stop();
+      if(now-prev<(a<.44?32:64))return;prev=now;
+      ctx.clearRect(0,0,224,224);
+      window.WB.bloom(ctx,f,a,now/1000,img);
+    };
+    bursts.add(frame);
+    if(!clock)clock=requestAnimationFrame(drawBursts);
+  }
+  function art(step,i){
+    if(step===1)return `<span class="sg-bloom" aria-hidden="true"><img alt="" decoding="async" data-bloom="${i}"><canvas width="224" height="224"></canvas></span>`;
+    return `<span class="sg-print" aria-hidden="true" style='${still(i+(step===2?6:0))}'></span>`;
+  }
+  function mount({owner,submit,manual,track,close,initial=[],save}){
     const stage=document.getElementById('stage');
     const el=document.createElement('section');
     el.id='signs';
@@ -164,8 +233,6 @@ window.SkySigns = (() => {
     const $=s=>el.querySelector(s);
     const pages=[...el.querySelectorAll('.sg-options')];
     const tabs=[...el.querySelectorAll('[data-edit]')];
-    const note=document.createElement('div');
-    note.className='say sg-say';
     const tube=document.createElement('img');
     tube.className='sg-tube';tube.alt='';tube.hidden=true;
     const preview=document.createElement('img');
@@ -175,18 +242,89 @@ window.SkySigns = (() => {
     badge.setAttribute('aria-hidden','true');
     $('#sgReview').prepend(preview);
     $('.sg-letter').append(badge);
-    stage.append(el,note,tube);
+    stage.append(el,tube);
+    const littleMotion=matchMedia('(prefers-reduced-motion: reduce)');
+    // Schedule only cel changes. No joint masks, cross-fades or per-frame drawing.
+    const timers=new Set();
+    function schedule(fn,ms){
+      const timer=setTimeout(()=>{timers.delete(timer);fn()},ms);
+      timers.add(timer);
+    }
+    function pauseActors(){
+      timers.forEach(clearTimeout);timers.clear();
+    }
+    function playActors(){
+      const page=step,offset=page===0?0:6;
+      [...pages[page].children].forEach((button,i)=>{
+        const seq=beats[i+offset],node=button.firstElementChild;
+        let cursor=0;
+        function advance(){
+          if(step!==page||!el.isConnected||document.hidden||littleMotion.matches)return;
+          const [pose,hold]=seq[cursor];
+          node.style.backgroundPosition=position(i+offset,pose);
+          cursor=(cursor+1)%seq.length;
+          schedule(advance,hold);
+        }
+        advance();
+      });
+    }
+    const flowers=[...pages[1].querySelectorAll('.sg-bloom')];
+    let shown=-1,choosing=false;
+    function stopShow(){
+      pauseActors();
+      flowers.forEach(n=>{n.running=false;n.stopBurst?.();n.classList.remove('sg-ember');n.querySelector('img').style.opacity='';});
+    }
+    function showMotion(){
+      stopShow();
+      if(littleMotion.matches||document.hidden||!el.isConnected||choosing){
+        if(littleMotion.matches&&(step===0||step===2)){
+          [...pages[step].children].forEach((b,i)=>b.firstElementChild.style.cssText=still(i+(step===2?6:0)));
+        }
+        return;
+      }
+      if(step===0||step===2)return playActors();
+      if(step!==1)return;
+      flowers.forEach(startFlower);
+    }
+    // A short opening ripple, then a single new flower at a time.
+    function startFlower(node,i){
+      const img=node.querySelector('img');
+      if(node.running||!img.complete||!img.naturalWidth||step!==1||choosing||document.hidden||littleMotion.matches||!el.isConnected)return;
+      node.running=true;
+      img.style.opacity='0';
+      schedule(()=>bloom(node),[0,110,220,165,275,385][i]);
+      function rekindle(){
+        if(step!==1||document.hidden||!el.isConnected||littleMotion.matches||choosing)return;
+        node.classList.add('sg-ember');
+        schedule(()=>{
+          node.classList.remove('sg-ember');
+          bloom(node);
+        },360);
+        schedule(rekindle,5280);
+      }
+      schedule(rekindle,1610+[0,4,2,3,1,5][i]*880);
+    }
+    document.addEventListener('visibilitychange',showMotion);
+    littleMotion.addEventListener?.('change',showMotion);
     const title=$('#sgTitle');
     title.classList.toggle('long-name',[...owner].length>7);
-    const thumb=i=>`fw/${images[i]}.webp`;
+    const original=i=>`fw/${images[i]}.png`;
+    const thumb=dense?original:i=>`fw/${images[i]}.webp`;
     const warmWishes=()=>{
       if(!el.isConnected)return;
       pages[1].querySelectorAll('[data-bloom]:not([src])').forEach(img=>{
+        img.onload=()=>startFlower(img.parentNode,+img.dataset.bloom);
         img.fetchPriority=step===1?'high':'low';img.src=thumb(+img.dataset.bloom);
       });
     };
-    const plans=new Image();plans.decoding='async';plans.fetchPriority='low';
-    const warmPlans=()=>{if(el.isConnected&&!plans.src)plans.src='promises.webp';};
+    const preloads=[];
+    function warmPlans(){
+      if(!el.isConnected||preloads.length)return;
+      for(const n of [6,8,10]){
+        const im=new Image();im.decoding='async';im.fetchPriority='low';
+        im.src=sheet(n);preloads.push(im);
+      }
+    }
     const later=(fn)=>requestAnimationFrame(()=>requestAnimationFrame(fn));
     if(step===0)later(warmWishes);
     stage.classList.add('choosing');
@@ -199,11 +337,13 @@ window.SkySigns = (() => {
     }
     placeMoon();window.addEventListener('resize',placeMoon);
     function leave(){
+      stopShow();document.removeEventListener('visibilitychange',showMotion);
+      littleMotion.removeEventListener?.('change',showMotion);
       window.removeEventListener('resize',placeMoon);
       stage.classList.remove('tight-sky');
       document.getElementById('frame').style.removeProperty('--moon-slide');
       stage.classList.remove('choosing','sg-ready');
-      el.remove();note.remove();tube.remove();
+      el.remove();tube.remove();
       fitScene();
       close();
     }
@@ -219,6 +359,7 @@ window.SkySigns = (() => {
     function draw(focus=true){
       const w=words(), done=step===3;
       if(step===1){warmWishes();later(warmPlans);}
+      if(step===2)warmPlans();
       const first=step===0&&!editing;
       $('#sgBack').hidden=first;
       $('#sgExit').hidden=!first;
@@ -235,14 +376,14 @@ window.SkySigns = (() => {
         tab.setAttribute('aria-label',w.steps[k]+(picked?' · '+copy[lang()][k][answers[k]]:''));
         pages[k].hidden=k!==step;
       });
+      if(shown!==step){shown=step;showMotion()}
       title.firstElementChild.textContent=slot(w.questions[step][0]);
       title.lastElementChild.textContent=slot(w.questions[step][1]);
       $('#sgReview').hidden=!done;
       $('#sgError').hidden=true;
-      note.textContent=done?(isOpen()?w.open:w.seal):w.hints[step];
       if(done){
         const msg=phrase(answers,lang());
-        badge.style.backgroundPosition=(answers[2]%3*50)+'% '+(answers[2]<3?0:100)+'%';
+        badge.style.cssText=still(6+answers[2]);
         $('#sgMessage').textContent=en()?msg:msg.replace(/([。！])(?=.)/g,'$1\n');
         $('#sgSend').textContent=w.anonymous;
       }else{
@@ -255,14 +396,14 @@ window.SkySigns = (() => {
       tube.hidden=style==null;
       const motif=answers[1];
       if(motif!=null&&preview.dataset.motif!==String(motif)){
-        preview.src=thumb(motif);preview.dataset.motif=motif;
+        preview.src=compact?thumb(motif):original(motif);preview.dataset.motif=motif;
       }
       preview.hidden=motif==null||!done;
 
       if(focus&&el.matches(':focus-within'))title.focus({preventScroll:true});
     }
     function jump(k){
-      if(busy||k<0||k>answers.length)return;
+      if(busy||choosing||k<0||k>answers.length)return;
       editing=answers.length===3&&k!==3;
       step=k;draw();
     }
@@ -275,23 +416,37 @@ window.SkySigns = (() => {
       const b=$('#sgSend');
       b.disabled=true;b.textContent=words().sending;
       const rect=tube.getBoundingClientRect();
-      const err=await submit(draft(),rect);
+      $('#sgError').hidden=true;
+      const slow=setTimeout(()=>{b.textContent=tr('还在送，稍等一下','Still sending…')},3000);
+      let err;
+      try{err=await submit(draft(),rect)}
+      catch{err=tr('没送出去，点一下重试','Could not send. Try again.')}
+      finally{clearTimeout(slow)}
       if(!err){save([]);track('sign_sent',{steps:3});leave();return;}
       busy=false;b.disabled=false;b.textContent=words().retry;
       $('#sgError').textContent=err;$('#sgError').hidden=false;
     }
     el.onclick=e=>{
       const b=e.target.closest('button');
-      if(!b||busy||b.disabled)return;
+      if(!b||busy||choosing||b.disabled)return;
       if(b.dataset.edit!=null)return jump(+b.dataset.edit);
       if(b.dataset.ans!=null){
         if(step>2||!pages[step].contains(b))return;
         const k=step;
         answers[k]=+b.dataset.ans;
-        step=editing?3:k+1;editing=false;
-        draw();
         save(answers);
         track('answer_pick',{step:k+1});
+        const next=editing?3:k+1;
+        const advance=()=>{
+          if(!el.isConnected)return;
+          b.classList.remove('sg-picked');choosing=false;delete el.dataset.picking;editing=false;
+          step=next;draw();
+        };
+        if(littleMotion.matches){advance();return;}
+        choosing=true;el.dataset.picking='1';b.classList.add('sg-picked');
+        // Preserve the flower's current size instead of shrinking it to zero on touch.
+        if(k===1)stopShow();
+        setTimeout(advance,k===1?240:160);
         return;
       }
       if(b.id==='sgExit')leave();
@@ -299,9 +454,8 @@ window.SkySigns = (() => {
       else if(b.id==='sgSend')send();
       else if(b.id==='sgEdit'){const d=draft();leave();manual(d);}
     };
-    el.onkeydown=e=>{if(e.key==='Escape'&&!busy)leave()};
+    el.onkeydown=e=>{if(e.key==='Escape'&&!busy&&!choosing)leave()};
     el.relabel=()=>{label();draw(false);};
-    el.unlock=()=>{if(step===3)note.textContent=words().open;};
     label();draw(false);
   }
   return {mount,copy,phrase,read,unseal,results,images,shapes};

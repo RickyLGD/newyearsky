@@ -1,5 +1,4 @@
 /* 正式版新加的小元素：全部沿用放烟花面板的纸、墨线、赭黄小圆钮，不加新颜色 */
-.sheet-note { margin: -4px 0 0; font: 400 14px/1.65 var(--han); color: #6b6257; text-align: center; letter-spacing: .02em; }
 .linkbox { display: flex; gap: 8px; align-items: stretch; }
 .linkbox input { flex: 1; min-width: 0; font-size: 14px !important; padding: 9px 10px !important; color: #4a4239 !important; }
 .pill { flex: none; padding: 6px 16px 5px; border: 2px solid var(--ink); border-radius: 999px; background: var(--ochre); color: var(--ink); font: 400 15px/1.2 var(--han); letter-spacing: .1em; box-shadow: 2px 2px 0 var(--ink); }
@@ -126,7 +125,6 @@ html[lang="en"] .dp.done::after { content: 'Lit'; font-family: Georgia, serif; f
 html[lang="en"] .wx-guide-text { letter-spacing: 0; font-size: 21px; }
 
 /* P0-5 朋友看自己那张卡：底部一行小字 */
-.c-note { margin: 0 22px; font: 700 12.5px/1.5 var(--song); color: #6b6257; text-align: center; }
 
 /* P0-6 放进仓库：飞行中的那支筒 */
 .fly-tube { position: absolute; z-index: 25; pointer-events: none; line-height: 0; transform-origin: 50% 50%; }
@@ -179,7 +177,6 @@ html[lang="en"] .f-foot { letter-spacing: .06em; text-indent: 0; }
 .quick { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
 .quick.end { -webkit-mask-image: none; mask-image: none; }
 /* 纸面板的说明文字：宋体、不撑字距、数字不斜 */
-.sheet-note { font: 700 14px/1.6 var(--song); letter-spacing: 0; color: #5e564c; }
 
 /* 花型缩略图（第 3 轮 P0-5）：一枚靛蓝圆里放这一组的第一张烟花图，34px，一眼能认（团花=梅花、垂柳=金柳、星光=星星） */
 .sheet .shapes { gap: 6px; }
@@ -195,7 +192,6 @@ html[lang="en"] .shape-sw .sh-ic { width: 30px; height: 30px; } html[lang="en"] 
 .stage:has(#nametag.keep:not([hidden])) .say { translate: 0 -46px; }
 html[lang="zh-CN"] .say { max-width: 196px; }
 @media (max-height: 680px) { html[lang="zh-CN"] .say { max-width: 188px; } }
-.sheet-note { text-wrap: balance; }
 /* 面板内容放不下（小屏、键盘弹起）时是整块滚动，不是把每一行压扁：常用祝福那一行以前会被压到只剩一条边 */
 .sheet > * { flex-shrink: 0; }
 
@@ -235,7 +231,7 @@ html[lang="en"] .ny-stamp span { font-size: 18px; letter-spacing: .04em; text-in
 .dp.landed .dp-name { visibility: hidden; }
 
 /* P1-3 中文只在标点、空格后换行（不拆“火锅”“北京时间”）；太长放不下一行的才在字间断 */
-.c-msg, .sheet-note { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; text-wrap: balance; }
+.c-msg { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; text-wrap: balance; }
 html[lang="en"] .c-msg { word-break: normal; }
 
 /* P1-4 “全部”页标题的数字：和仓库标题一样用 Bodoni 正体朱红，不再跟着楷体回退成斜体 */

@@ -57,7 +57,7 @@
     code.addData(link.href);
     code.make();
     const n = code.getModuleCount(), unit = Math.floor(369 / (n + 8)), d = Math.floor(n * unit / 2);
-    c.fillStyle = '#f2e6ce';
+    c.fillStyle = paper;
     c.fillRect(76, 1459, 369, 369);
     c.fillStyle = ink;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -69,7 +69,7 @@
     canvas.width=1080;canvas.height=1920;
     const c=canvas.getContext('2d');
     c.drawImage(art,0,0);
-    const paperColor='#f2e6ce', vermilion='#d8402b';
+    const paperColor=paper, vermilion=red;
     function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h);}
     function line(str,x,y,size,max,color,font=family,align='left'){
       c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';
@@ -213,12 +213,14 @@
         save.hidden=true;
         paint(output,en,images,toggle.checked).toBlob(blob=>{
           if(id!==revision||!dlg.isConnected)return;
-          if(!blob){hint.textContent=txt('请返回重试','Please retry');return;}
+          if(!blob){hint.hidden=false;hint.textContent=txt('请返回重试','Please retry');return;}
           if(blobURL)URL.revokeObjectURL(blobURL);
           img.src=save.href=blobURL=URL.createObjectURL(blob);
-          save.hidden=false;hint.textContent=txt('长按图片保存到相册','Press and hold the image to save');
+          save.hidden=false;hint.hidden=true;
         },'image/png');
       };
+      if(document.fonts?.ready)await document.fonts.ready;
+      if(!dlg.isConnected)return;
       update(); body.prepend(img);
       if(report) {
         const label=document.createElement('label');
@@ -236,7 +238,7 @@
       row.append(save);
       log('view');
     } catch {
-      hint.textContent=txt('年画生成失败，请返回重试','Could not print. Go back and retry.');
+      hint.hidden=false;hint.textContent=txt('年画生成失败，请返回重试','Could not print. Go back and retry.');
     }
   };
 })();

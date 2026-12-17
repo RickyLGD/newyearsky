@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const events={},starts=[];
+const events={},starts=[],rates=[],levels=[];
 global.window={addEventListener(){}};
 global.location={search:''};
 let saved="2";
@@ -9,9 +9,13 @@ global.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(4)});
 require('../foley.js');require('../sound.js');
 let graphs=0;
 const changes=[];
-const gain={setTargetAtTime(v){changes.push(v)},setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}};
-const ctx={currentTime:0,createGain:()=>({gain,connect(){}}),decodeAudioData:(data,ok)=>ok({}),
- createBufferSource:()=>({playbackRate:{},connect:x=>x,start(...args){starts.push(args)}}),
+const gain={setTargetAtTime(v){changes.push(v)},setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(){},cancelScheduledValues(){}};
+const ctx={currentTime:0,createBuffer(ch,len,hz){
+   assert.deepEqual([ch,len,hz],[1,2184,24000]);
+   const samples=new Float32Array(len);
+   return {getChannelData:()=>samples,samples};
+ },createGain:()=>({gain,connect(){}}),decodeAudioData:(data,ok)=>ok({}),
+ createBufferSource:()=>({playbackRate:{},connect:x=>x,start(...args){if(args.length===1)assert(Math.abs(Math.max(...this.buffer.samples.map(Math.abs))-.68)<.0001);starts.push(args);rates.push(this.playbackRate.value)}}),
  suspend:async()=>ctx.state='suspended',resume:async()=>ctx.state='running'};
 const install=()=>window.installSkySound(()=>{graphs++;return {ctx,bus:{gain}}});
 const tick=()=>new Promise(r=>setImmediate(r));
@@ -20,8 +24,24 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  const a=install();click(false);a.cue('lamp',1);await tick();assert.equal(graphs,0);
  click();await tick();assert.deepEqual(starts,[[0,1.14]]);
  click();await tick();assert.equal(starts.length,1);
- for(const k of ['lamp','cloud','nian','lantern','wish','bag','walk','photo','ball','song','chat','seal']){
-   ctx.currentTime+=1;const n=starts.length;a.cue(k,2);a.cue(k,2);await tick();assert.equal(starts.length,n+(k==='walk'?2:1));
+ for(const page of [0,1,2])for(let i=0;i<6;i++){
+   const b={dataset:{ans:String(i)},matches:s=>s==='.sg-choice',closest:s=>s==='.sg-page-'+page?{}:null};
+   ctx.currentTime+=.16;const n=starts.length;
+   const pick=()=>events.click({isTrusted:true,target:{closest:()=>b}});
+   pick();pick();await tick();
+   assert.equal(starts.length,n+1);assert.deepEqual(starts[n],[0]);
+ }
+ for(const k of ['lamp','cloud','nian','lantern','wish','seal','send','tap','page']){
+   ctx.currentTime+=1;const n=starts.length;a.cue(k,2);a.cue(k,2);await tick();assert.equal(starts.length,n+1);
+ }
+ for(const [i,rate] of [.84,1,1.26].entries()){
+   ctx.currentTime+=.3;
+   const n=starts.length;
+   const cub={dataset:{},matches:s=>s==='.nian',closest:()=>null};
+   events.click({isTrusted:true,target:{closest:()=>cub}});
+   a.cue('nian',i);await tick();
+   assert.equal(starts.length,n+1);assert.equal(rates[n],rate);
+   assert.deepEqual(starts[n],[ctx.currentTime,...window.skyFoley.marks.cloud]);
  }
  const before=changes.slice();
  assert.equal(before.at(-1),.22);
@@ -34,5 +54,12 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  document.hidden=true;events.visibilitychange();assert.equal(a.enabled(),false);
  document.hidden=false;events.visibilitychange();assert.equal(a.enabled(),true);
  location.search='?mute=1';saved='0';const c=install();click();assert.equal(c.enabled(),false);
+ location.search='';starts.length=0;ctx.currentTime=0;
+ window.OfflineAudioContext=class {decodeAudioData(data,ok){ok({})}};
+ install();await tick();assert.equal(starts.length,0);
+ const first={dataset:{ans:'0'},matches:s=>s==='.sg-choice',closest:()=>null};
+ events.click({isTrusted:true,target:{closest:()=>first}});await tick();
+ assert.equal(starts.length,2);assert.deepEqual(starts[0],[0]);
+ assert(starts.some(x=>x[1]===1.14));
  console.log('Audio activation, single BGM, icon cues, mute and visibility passed');
 })();

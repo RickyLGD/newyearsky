@@ -1,7 +1,7 @@
 // A single graph for StockMusic, recorded gestures and the fireworks.
 window.installSkySound=function(getGraph){
   const forced=new URLSearchParams(location.search).has('mute');
-  let active=false, blocked=forced, ctx,bus,bed,music,track,bank;
+  let active=false, blocked=forced, ctx,bus,bed,music,track,bank,choice;
   let uiQuietUntil=0,last=-1,generation=0,playing=false;
   const enabled=()=>active&&!blocked&&!document.hidden;
   function volume(){
@@ -24,7 +24,15 @@ window.installSkySound=function(getGraph){
     return track=job;
   }
   const decode=(graph,data)=>new Promise((ok,fail)=>graph.decodeAudioData(data,ok,fail));
-  if(!blocked)load();
+  function loadBank(graph){
+    const unpack=data=>decode(graph,Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
+    if(!bank)bank=unpack(window.skyFoley.audio).catch(()=>{bank=null;return null});
+  }
+  if(!blocked){
+    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    try{if(Offline)loadBank(new Offline(1,1,24000))}catch{}
+    load();
+  }
   async function score(){
     if(music||playing||!enabled())return;
     playing=true;
@@ -46,10 +54,7 @@ window.installSkySound=function(getGraph){
         ctx=graph.ctx;bus=graph.bus;bed=ctx.createGain();bed.gain.value=0;bed.connect(bus);
       }
       if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
-      if(!bank){
-        const bytes=Uint8Array.from(atob(window.skyFoley.audio),c=>c.charCodeAt(0));
-        bank=decode(ctx,bytes.buffer).catch(()=>{bank=null;return null});
-      }
+      if(!bank)loadBank(ctx);
       score();return true;
     }catch{return false}
   }
@@ -61,50 +66,72 @@ window.installSkySound=function(getGraph){
     if(!enabled()){generation++;ctx.suspend().catch(()=>{})}
   }
   document.addEventListener('visibilitychange',update);
+  document.addEventListener('keydown',e=>{
+    if(e.isTrusted&&!blocked&&!e.repeat&&(e.key==='Enter'||e.key===' ')&&e.target.matches?.('.nian')){
+      active=true;wake();
+    }
+  },true);
   window.addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
   window.addEventListener('pageshow',update);
   const tones=[0,2,4,7,9,12];
   // The same tactile vocabulary is used on the three sets of illustrated cards.
   const effects={
-    lantern:['paper',.24,.79],seal:['seal',.63],lamp:['bell',.27],cloud:['cloud',.27],nian:['wood',.36,.86],
-    page:['paper',.24],send:['stamp',.34],tap:['wood',.23],wish:['bell',.22],
-    bag:['paper',.35],walk:['step',.27,.87],photo:['stamp',.32,1.18],
-    ball:['cloud',.35,.8],song:['bell',.24,1.1],chat:['wood',.26,.84]
+    lantern:['paper',.24,.79],seal:['seal',.63],lamp:['bell',.27],cloud:['cloud',.27],nian:['cloud',.68],
+    page:['paper',.24],send:['stamp',.34],tap:['wood',.23],wish:['burst',.34],
   };
+  function playChoice(){
+    if(!choice){
+      const bytes=atob(window.skyFoley.choice);
+      choice=ctx.createBuffer(1,bytes.length/2,24000);
+      const data=choice.getChannelData(0);
+      for(let i=0;i<data.length;i++){
+        const v=bytes.charCodeAt(i*2)|(bytes.charCodeAt(i*2+1)<<8);
+        data[i]=(v>=32768?v-65536:v)/32768;
+      }
+    }
+    const src=ctx.createBufferSource();
+    src.buffer=choice;
+    src.connect(bus);
+    src.start(0);
+  }
   function cue(kind,i=0){
     if(!enabled()||!ctx)return;
     const t=ctx.currentTime;
     if(kind==='launch'){uiQuietUntil=t+3.7;generation++;return}
-    if(!effects[kind]||!bank||t<uiQuietUntil||t-last<(kind==='lamp' ? .085:.145))return;
+    if(kind==='choice'){
+      if(t-last<.095)return;
+      last=t;generation++;
+      playChoice();return;
+    }
+    if(!effects[kind]||t<uiQuietUntil||t-last<(kind==='lamp' ? .085:.145))return;
     last=t;
     const token=++generation,[sample,level,speed=1]=effects[kind];
     const [offset,duration]=window.skyFoley.marks[sample];
-    const rate=kind==='lamp'?2**((tones[i]-5)/12):kind==='wish'||kind==='tap'?1+i*.035:speed;
-    bank.then(buffer=>{
+    const rate=kind==='nian'?[.84,1,1.26][i]||.84:kind==='lamp'?2**((tones[i]-5)/12):kind==='wish'?[1.14,1.04,.95,1.08,.87,.98][i]||1:speed;
+    bank?.then(buffer=>{
       if(!buffer||token!==generation||!enabled()||ctx.currentTime-t>.2)return;
-      const play=(delay,gain,r)=>{
-        const src=ctx.createBufferSource(),amp=ctx.createGain(),now=ctx.currentTime+delay;
+      const play=(gain,r)=>{
+        const src=ctx.createBufferSource(),amp=ctx.createGain(),now=ctx.currentTime;
         src.buffer=buffer;src.playbackRate.value=r;
         amp.gain.setValueAtTime(gain,now);
         amp.gain.setValueAtTime(gain,now+duration*.8/r);
         amp.gain.linearRampToValueAtTime(0,now+duration/r);
         src.connect(amp).connect(bus);src.start(now,offset,duration);
       };
-      play(0,level,rate);
-      if(kind==='walk')play(.135,level*.72,1.03);
+      play(level,rate);
     });
   }
-  const plans=['bag','walk','photo','ball','song','chat'];
   document.addEventListener('click',e=>{
     if(!e.isTrusted||blocked)return;
     active=true;
     if(!wake())return;
     const b=e.target.closest('button:not(:disabled),.tube,.ink-sw,.shape-sw,[role="button"]');
-    if(!b||b.closest('#guide,#devBar'))return;
+    if(!b||b.closest('#guide,#devBar,#signs[data-picking]'))return;
     const i=Number(b.dataset.ans)||0;
+    if(b.matches('.nian'))return;
     if(b.matches('.dp,.tube,.ink-sw'))cue('seal');
-    else if(b.closest('.sg-page-2'))cue(plans[i]);
-    else if(b.closest('.sg-page-1')||b.matches('.shape-sw'))cue('wish',i);
+    else if(b.matches('.sg-choice'))cue('choice');
+    else if(b.matches('.shape-sw'))cue('wish',i);
     else if(b.matches('#sgSend,#createBtn,#copyShare,#copyMini'))cue('send');
     else if(b.matches('#mainBtn,#sgInvite,#sgEdit,#sgBack,#sgExit,[data-edit],#shareBtn,#cardClose,#sheetClose'))cue('page');
     else cue('tap',i);

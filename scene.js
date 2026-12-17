@@ -30,7 +30,7 @@ for (let x = 8; x < 366; x += 24) S += `<circle class="ink" cx="${x}" cy="638" r
 S += `<path class="f-red k" d="M155 618 v-6 h56 v6 Z"/><path class="f-ochre k thin" d="M163 612 v-4 h40 v4 Z"/>`;
 
 document.getElementById('frame').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice">${dbl(S)}</svg>`;
-document.getElementById('sprites').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice"><g id="tubes"></g><g transform="translate(303 625)"><g class="nian" data-pose="idle"><g class="n-bob"><image href="nian.webp" x="-56" y="-118" width="112" height="117.5"/><g class="p-ears"><path d="M-46 -112 l-7 -11 M-58 -98 l-12 -5 M46 -112 l7 -11 M58 -98 l12 -5" fill="none" stroke="#e8a93a" stroke-width="4" stroke-linecap="round"/></g></g></g></g></svg>`;
+document.getElementById('sprites').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice"><g id="tubes"></g><g transform="translate(303 625)"><g class="nian" data-pose="idle" role="button" tabindex="0" aria-label="年兽 Nian"><g class="n-bob"><image href="nian.webp" x="-56" y="-118" width="112" height="117.5"/><g class="p-ears"><path d="M-46 -112 l-7 -11 M-58 -98 l-12 -5 M46 -112 l7 -11 M58 -98 l12 -5" fill="none" stroke="#e8a93a" stroke-width="4" stroke-linecap="round"/></g></g></g></g></svg>`;
 
 SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪烁的星：见 motion.js
 
@@ -180,8 +180,8 @@ window.WB = {
     ctx.restore();
   },
   // 绽放：直接用参考图里抠出来的六种烟花，每束一种
-  bloom(ctx, f, a, t) {
-    const style = f.item?.bloom || (FW_BY_SHAPE[f.shape] ? FW_BY_SHAPE[f.shape][f.i % 2] : FW_ORDER[f.i % FW_ORDER.length]), im = FW[style], [ox, oy] = FW_ORIGIN[style];
+  bloom(ctx, f, a, t, texture) {
+    const style = f.item?.bloom || (FW_BY_SHAPE[f.shape] ? FW_BY_SHAPE[f.shape][f.i % 2] : FW_ORDER[f.i % FW_ORDER.length]), im = texture || FW[style], [ox, oy] = FW_ORIGIN[style];
     const out = f.out ? Sky.clamp((performance.now() - f.out) / 600) : 0;
     const sag = Math.max(0, a - 1.3); // 满开 1.3 秒后：整朵往下坠一点、淡一点，像火星开始落
     ctx.save(); ctx.translate(f.tx, f.ty + Math.min(16, sag * 11));

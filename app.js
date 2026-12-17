@@ -96,39 +96,14 @@
     return {bloom:f.bloom, id: f.id, ink: f.tube, shape: f.shape || 'ju', name: f.signer || t('aFriend'), msg: f.message || '', opened: !!f.opened, mine: !!mine, anon: !f.signer }; };
 
   // ---------- 年兽的话 ----------
-  let sayBump = 0, sayKey = '', sayList = '', sayT0 = Date.now(), sayOver = null;
+  let sayKey = '', sayOver = null;
   const last10 = (o) => !o.after && !o.zero && o.d === '0' && o.h === '00' && o.m === '00' && +o.s <= 10;
-  function sayLines(o) {
-    if (app.mode === 'loading') return null;
-    if (o.arming) return [t('sayArming')];                       // 正按着引信：比插话优先
-    if (app.cheerUntil > Date.now()) return null;                // 零点大印章盖着：年兽只跳不说
-    if (sayOver && Date.now() < sayOver.until) return [sayOver.txt]; // 插话（提示）优先
-    if (app.mode === 'error') return [t('sayError')];
-    if (app.mode === 'landing') return t('sayLanding');
-    const v = { owner: o.owner, n: o.n, d: o.d }, after = o.after || o.zero; // 本机已到零点：不等后台，先按零点后说话
-    if (last10(o)) return [t('sayCount')];
-    if (o.view !== 'owner') {
-      if (after) return o.mine ? t('sayFriendAfterMine', v) : t('sayFriendAfter', v);
-      return o.mine ? t('sayFriendMine', v) : t('sayFriend', v);
-    }
-    if (o.zero && !o.after) return [t('sayUnsealing')];          // 主人：后台还没回话，仓库还没解封
-    if (o.after) {
-      if (o.armed) return [t('sayArmed')];
-      if (o.busy) return null; // 烟花在天上的时候年兽不插嘴
-      if (!o.n) return [t('sayAfterEmpty')];
-      if (o.opened >= o.n) return t('sayAllDone');
-      return [o.opened ? t('sayLeft', { n: o.n - o.opened }) : t('sayZero')];
-    }
-    const L = [t('sayDays', v), t('sayInvite'), t('saySealed')];
-    L.unshift(o.n === 0 ? t('sayEmpty') : o.n < 8 ? t('sayFew', v) : o.n < 20 ? t('sayMany', v) : t('sayLots', v));
-    return L;
-  }
   function say(o) {
-    const el = document.getElementById('say'); if (!el) return;
-    const L = sayLines(o); if (!L) { el.hidden = true; sayKey = ''; return; }
-    // 换了一组话（身份、零点前后、数量变了）就从第一句开始说，而不是按钟表随机从中间开始
-    const sig = L.join('|'); if (sig !== sayList) { sayList = sig; sayT0 = Date.now(); sayBump = 0; }
-    const txt = L[(Math.floor((Date.now() - sayT0) / 5200) + sayBump) % L.length];
+    const el = document.getElementById('say');
+    if (!el) return;
+    const txt = !o.arming && !o.busy && app.mode !== 'loading' && !(app.cheerUntil > Date.now())
+      && sayOver && Date.now() < sayOver.until && sayOver.txt;
+    if (!txt) { el.hidden = true; sayKey = ''; return; }
     el.hidden = false; if (txt === sayKey) return; sayKey = txt; el.innerHTML = sayHtml(txt);
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
     document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('talk'); void n.getBoundingClientRect(); n.classList.add('talk'); });
@@ -153,7 +128,6 @@
     clearTimeout(speak.t); speak.t = setTimeout(() => { sayOver = null; sayKey = ''; sky.tick(); }, ms);
     sky.tick(); return true;
   }
-  document.getElementById('sprites').addEventListener('click', (e) => { if (e.target.closest('.nian')) { sayBump++; sayKey = ''; } });
 
   // ---------- 引擎 ----------
   const inks = () => ['#d8402b', '#e8a93a', '#f2e6cf', '#4a9a80', '#ef8f86'].map((css, i) => ({ name: t('inks')[i], css }));
@@ -168,8 +142,7 @@
     slot: (i) => (i < 8 ? { x: 22 + i * 27, y: 618, s: 1.12, z: 1 } : { x: 35 + (i - 8) * 27, y: 613, s: 0.9, z: 0 }),
     warmBloom, tube: (it, i) => TUBE(it, i), fuse: (p) => FUSE(p),
     rocket: WB.rocket, bloom: WB.bloom,
-    card: (it, can, ink) => `<div class="c-top" style="background:${ink.css}">${esc(t('cardTop'))}</div><p class="c-msg">${can ? esc(it.msg) : esc(t('cardSecret'))}</p>${can ? `<p class="c-from">${esc(it.name)}<b>${esc(it.anon ? '贺' : [...it.name][0] || '贺')}</b></p>` : ''}`
-      + (app.mode === 'friend' && it.mine ? `<p class="c-note">${esc(t('cardMineNote', { owner: app.data ? app.data.owner_name : '' }))}</p>` : ''),
+    card: (it, can, ink) => `<div class="c-top" style="background:${ink.css}">${esc(t('cardTop'))}</div><p class="c-msg">${can ? esc(it.msg) : esc(t('cardSecret'))}</p>${can ? `<p class="c-from">${esc(it.name)}<b>${esc(it.anon ? '贺' : [...it.name][0] || '贺')}</b></p>` : ''}`,
     // 全放完的收尾卡：写满署名的“全家福”，和祝福卡同一张纸、同一个位置
     finale(items) {
       // 同名的朋友合并成一个签：“学姐 ×2”（按第一次出现的先后）
@@ -200,13 +173,14 @@
       set('cart', esc(cartTxt));
       const cart=document.getElementById('cart'),len=[...cartTxt].length>13?'xl':[...cartTxt].length>9?'l':'';
       if(cart.dataset.len!==len)cart.dataset.len=len;
-      const tip = loading ? esc(t('tipLoading')) : failed ? '' : landing ? t('tipLanding')
-        : o.view !== 'owner' ? (o.mine ? esc(t('tipFriendMine', { owner: o.owner })) : o.n ? t('tipFriend', { n: o.n }) : esc(t('tipFriendFirst')))
+      const tip = loading ? esc(t('tipLoading')) : landing || o.view !== 'owner' ? ''
         : unsealing ? t('tipUnsealing', { n: o.n })
-        : o.after ? (o.n ? (o.opened >= o.n ? `<button class="depot-finale" type="button">${t('tipOwnerAllDone', { n: o.n })}</button>` : t('tipOwnerAfter', { n: o.n, opened: o.opened || 0 })) : esc(t('tipOwnerAfterEmpty'))) : t('tipOwnerBefore', { n: o.n });
+        : !o.n ? '' : !o.after ? t('tipOwnerBefore', { n: o.n })
+        : o.opened >= o.n ? `<button class="depot-finale" type="button">${t('tipOwnerAllDone', { n: o.n })}</button>`
+        : t('tipOwnerAfter', { n: o.n, opened: o.opened || 0 });
       set('depotHead', `<b>${esc(t('depot'))}</b><span><span class="dh-txt">${tip}</span><button class="depot-all">${esc(t('all'))}</button></span>`);
-      const emptyHint = loading ? '' : failed ? t('emptyError') : landing ? t('emptyLanding') : o.view === 'owner' ? t('emptyOwner') : t('emptyFriend');
       const row=document.getElementById('depotRow');
+      const emptyHint=failed ? t('emptyError') : '';
       if(row.dataset.empty!==emptyHint)row.dataset.empty=emptyHint;
       if (!document.getElementById('signs')) say(o);
       if (last10(o)) { // 最后 10 秒：黄历的大数字换成秒数，每跳一下放大再弹回
@@ -224,8 +198,8 @@
       const friendBtn = [...(o.owner || '')].length <= (lang === 'en' ? 8 : 5) ? t('btnFriend', { owner: o.owner }) : t('btnFriendShort');
       set('mainBtn', esc(loading ? t('btnLoading') : failed ? t('btnRetry') : landing ? t('btnCreate')
         : owner ? (unsealing ? t('btnUnsealing') : o.armed ? t(o.arming ? 'btnArming' : 'btnHold') : o.busy && o.card ? t('btnCard') : o.busy ? t('btnBusy') : left > 0 ? t('btnNext') : o.after && o.n ? t('btnFinale') : t('btnInvite'))
-        : o.mine ? t('btnMine') : friendBtn));
-      const mb = document.getElementById('mainBtn'); mb.classList.toggle('is-wait', loading || unsealing || (owner && !!o.busy)); mb.classList.toggle('is-hold', owner && !!o.armed);
+        : o.depositing ? t('sending') : o.mine ? t('btnMine') : friendBtn));
+      const mb = document.getElementById('mainBtn'); mb.disabled=!!o.depositing; mb.classList.toggle('is-wait', o.depositing || loading || unsealing || (owner && !!o.busy)); mb.classList.toggle('is-hold', owner && !!o.armed);
     },
     async add(d) {
       // The locked API exposes tube and shape. For generated messages, use independent
@@ -329,7 +303,6 @@
     if (window.SkyMotion && SkyMotion.setLively) SkyMotion.setLively(app.mode === 'friend' && r.unlocked);
     if (firstLoad && app.mode==='friend' && !r.mine) openSigns();
     if(firstLoad && app.mode==='owner' && qs.has('reply') && !justMade)openShare();
-    if (r.unlocked) $('signs')?.unlock();
     if (firstLoad) stampCart(); // 打开链接：数据到了，题签像开好夜空时那样盖章落下
     if (r.unlocked && !store.get('cheer.' + skyId)) {
       store.set('cheer.' + skyId, '1');
@@ -368,7 +341,7 @@
       bigStamp(still);
       app.cheerUntil = Date.now() + 3200; setTimeout(() => sky.tick(), 3250);
     } else {
-      speak(t(app.mode === 'owner' ? 'sayLateOwner' : 'sayLate'), 3200);
+      speak(t('sayLate'), 2400);
     }
     document.querySelectorAll('.nian').forEach((n) => { n.classList.remove('leap'); void n.getBoundingClientRect(); n.classList.add('leap'); setTimeout(() => n.classList.remove('leap'), 2200); });
     if (window.SkyMotion && SkyMotion.cheer) SkyMotion.cheer();
@@ -398,7 +371,7 @@
     try{initial=JSON.parse(store.get('answers.'+skyId)||'[]')}catch{}
     if(!Array.isArray(initial)||initial.length>3||initial.some(i=>!Number.isInteger(i)||i<0||i>5))initial=[];
     track('sign_open');
-    SkySigns.mount({owner:app.data.owner_name,track,initial,isOpen:()=>app.data.unlocked,
+    SkySigns.mount({owner:app.data.owner_name,track,initial,
       save:a=>store.set('answers.'+skyId,JSON.stringify(a)),
       submit:sky.sendSign,manual:sky.customize,close:()=>{sky.tick();$('mainBtn').focus({preventScroll:true})}});
   }
@@ -423,7 +396,6 @@
     <div class="sheet-wrap" id="createWrap" hidden><div class="sheet">
       <button class="sheet-close" type="button" data-close data-ta="close">×</button>
       <h2 data-t="createTitle"></h2>
-      <p class="sheet-note" data-t="createNote"></p>
       <input id="ownerName" maxlength="12" autocomplete="nickname" data-tp="namePh">
       <p class="field-err" id="nameErr" hidden></p>
       <button class="fuse" id="createBtn"><i></i><span data-t="createGo"></span></button>
@@ -431,7 +403,6 @@
     <div class="sheet-wrap" id="shareWrap" hidden><div class="sheet">
       <button class="sheet-close" type="button" data-close data-ta="close">×</button>
       <h2 data-t="shareTitle"></h2>
-      <p class="sheet-note" data-t="shareNote"></p>
       <button class="pill" id="sgInvite" data-t="poster"></button>
       <button class="fuse" id="shareBtn"><i></i><span id="shareGoTxt"></span></button>
       <button class="mini-link" id="copyMini" type="button" data-t="copyLink"></button>
@@ -468,6 +439,10 @@
   // focus：只有用户亲手点了按钮才自动聚焦（微信里没有点击也弹不出键盘，聚焦只会引起滚动）；preventScroll 防止面板上升途中把舞台滚走
   function openCreate(focus) {
     const nm = $('ownerName'); if (!nm.value) nm.value = store.get('signer') || ''; // 放过烟花的朋友：署名先填进来
+    if(qs.has('reply')&&sess.get('returnTo')){
+      $('createWrap').querySelector('h2').textContent=lang==='zh'?'开一片自己的夜空':'Create your own sky';
+      $('createBtn').querySelector('span').textContent=lang==='zh'?'开好后，邀对方回赠':'Create & invite them back';
+    }
     $('createWrap').hidden = false; track('create_open'); if (focus) setTimeout(() => nm.focus({ preventScroll: true }), 380);
   }
   let creating = false;
@@ -499,7 +474,6 @@
     const to=qs.has('reply')?sess.get('returnTo'):null;
     if(to)sess.set('returnTo','');
     $('shareWrap').querySelector('h2').textContent=to?(lang==='zh'?'邀请 '+to+' 回赠':'Invite '+to+' back'):t('shareTitle');
-    $('shareWrap').querySelector('.sheet-note').textContent=to?(lang==='zh'?'把自己的链接私发给对方。不会自动通知，对方会看到你的夜空昵称。':'Send your link privately. They will see your sky name. No automatic messages.'):t('shareNote');
     $('shareLink').value = skyUrl(skyId);
     $('shareGoTxt').textContent = t(isWeChat ? 'shareGoWx' : 'shareGo');
     $('shareWrap').classList.toggle('in-wx', isWeChat); // 微信里不露长网址：主按钮指向右上角，复制链接退成一行小字

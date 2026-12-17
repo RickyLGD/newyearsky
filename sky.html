@@ -39,12 +39,16 @@
     --num: "Bodoni 72", Didot, "Songti SC", serif; }
   .stage { background: var(--paper); font-family: var(--song); color: var(--ink); }
   .rough { filter: url(#print); }
+  .cart.rough,.cal.rough,.slip.rough,.btn.rough { filter:url(#type-ink); }
   .frame { position: absolute; inset: 12px 12px calc(168px + var(--sb)); overflow: hidden; }
   .scene { width: 100%; height: 100%; display: block; overflow: visible; }
   .sprites { position: absolute; inset: 12px 12px calc(168px + var(--sb)); overflow: hidden; z-index: 2; pointer-events: none; }
+  .sprites .nian:focus:not(:focus-visible){outline:none}
+  .sprites .nian:focus-visible{outline:2px dashed #f6ba46;outline-offset:2px}
+  .sprites .nian{transform-box:fill-box;transform-origin:50% 100%;touch-action:manipulation}
   .sprites .tube, .sprites .nian { pointer-events: auto; cursor: pointer; }
   .tube.spent image.tb { clip-path: inset(27% 0 0 0); }
-  .grain { position: absolute; inset: 0; z-index: 40; pointer-events: none; mix-blend-mode: multiply; opacity: .3;
+  .grain { position: absolute; inset: 0; z-index: 40; pointer-events: none; mix-blend-mode: multiply; opacity: .22;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' seed='2'/%3E%3CfeColorMatrix values='0 0 0 0 .42  0 0 0 0 .34  0 0 0 0 .22  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
   .stage.thump .frame { animation: press .28s ease-out; }
   @keyframes press { 20% { transform: translate(1.5px, 2px); } 50% { transform: translate(-1px, -1px); } }
@@ -216,12 +220,49 @@
 <body>
 <div style="display:none" aria-hidden="true"><img loading="lazy" fetchpriority="low" src="share-500.png" width="500" height="500" alt=""></div>
 <svg width="0" height="0" style="position:absolute"><defs>
+  <!-- Calibrated to the original Nian: outline, cheeks, mane and paper. -->
+  <filter id="cel0" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer>
+    <feFuncR type="table" tableValues="0.031 0.066 0.101 0.136 0.187 0.250 0.312 0.375 0.437 0.500 0.562 0.625 0.687 0.750 0.812 0.875 0.973"/>
+    <feFuncG type="table" tableValues="0.031 0.077 0.122 0.168 0.214 0.260 0.312 0.375 0.437 0.500 0.562 0.625 0.698 0.778 0.852 0.894 0.937"/>
+    <feFuncB type="table" tableValues="0.024 0.082 0.128 0.173 0.236 0.338 0.395 0.452 0.509 0.566 0.623 0.680 0.729 0.763 0.798 0.832 0.867"/>
+  </feComponentTransfer></filter>
+  <filter id="cel1" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer>
+    <feFuncR type="table" tableValues="0.031 0.077 0.123 0.171 0.223 0.274 0.326 0.378 0.430 0.481 0.533 0.585 0.636 0.688 0.740 0.844 0.973"/>
+    <feFuncG type="table" tableValues="0.031 0.104 0.151 0.195 0.238 0.281 0.339 0.400 0.461 0.522 0.583 0.645 0.718 0.792 0.856 0.897 0.937"/>
+    <feFuncB type="table" tableValues="0.024 0.115 0.156 0.197 0.297 0.364 0.417 0.470 0.523 0.576 0.629 0.682 0.729 0.763 0.798 0.832 0.867"/>
+    <feFuncA type="linear" slope="1.07" intercept="-0.07"/>
+  </feComponentTransfer></filter>
+  <filter id="cel2" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer>
+    <feFuncR type="table" tableValues="0.031 0.065 0.100 0.134 0.183 0.246 0.308 0.371 0.433 0.496 0.558 0.621 0.683 0.746 0.813 0.880 0.973"/>
+    <feFuncG type="table" tableValues="0.031 0.071 0.111 0.158 0.206 0.253 0.304 0.367 0.429 0.492 0.554 0.617 0.692 0.782 0.856 0.897 0.937"/>
+    <feFuncB type="table" tableValues="0.024 0.076 0.119 0.162 0.205 0.312 0.374 0.431 0.487 0.544 0.601 0.658 0.715 0.754 0.791 0.829 0.867"/>
+  </feComponentTransfer></filter>
+  <filter id="cel3" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer>
+    <feFuncR type="table" tableValues="0.031 0.067 0.103 0.140 0.196 0.261 0.325 0.389 0.453 0.517 0.581 0.646 0.710 0.772 0.830 0.888 0.973"/>
+    <feFuncG type="table" tableValues="0.031 0.064 0.097 0.137 0.184 0.230 0.277 0.352 0.436 0.521 0.605 0.677 0.735 0.793 0.849 0.893 0.937"/>
+    <feFuncB type="table" tableValues="0.024 0.060 0.098 0.139 0.181 0.244 0.336 0.401 0.465 0.529 0.594 0.658 0.721 0.757 0.794 0.830 0.867"/>
+  </feComponentTransfer></filter>
+  <filter id="cel4" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer>
+    <feFuncR type="table" tableValues="0.031 0.067 0.103 0.140 0.204 0.278 0.352 0.426 0.500 0.574 0.648 0.723 0.776 0.817 0.858 0.900 0.973"/>
+    <feFuncG type="table" tableValues="0.031 0.070 0.109 0.156 0.204 0.253 0.312 0.410 0.507 0.605 0.675 0.721 0.766 0.812 0.856 0.897 0.937"/>
+    <feFuncB type="table" tableValues="0.024 0.076 0.117 0.157 0.197 0.268 0.344 0.408 0.472 0.535 0.599 0.663 0.723 0.759 0.795 0.831 0.867"/>
+  </feComponentTransfer></filter>
+  <filter id="cel5" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB"><feComponentTransfer>
+    <feFuncR type="table" tableValues="0.031 0.117 0.182 0.235 0.288 0.341 0.394 0.448 0.501 0.554 0.607 0.660 0.713 0.768 0.826 0.884 0.973"/>
+    <feFuncG type="table" tableValues="0.031 0.127 0.162 0.197 0.232 0.267 0.314 0.380 0.446 0.512 0.578 0.644 0.711 0.777 0.844 0.890 0.937"/>
+    <feFuncB type="table" tableValues="0.024 0.108 0.139 0.170 0.201 0.311 0.373 0.429 0.485 0.540 0.596 0.652 0.708 0.750 0.789 0.828 0.867"/>
+  </feComponentTransfer></filter>
   <filter id="print" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
     <feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="4" result="w"/>
     <feDisplacementMap in="SourceGraphic" in2="w" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
     <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="g"/>
     <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 14 -10.2" result="holes"/>
     <feComposite in="d" in2="holes" operator="out"/>
+  </filter>
+  <filter id="type-ink" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="g"/>
+    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 14 -10.2" result="holes"/>
+    <feComposite in="SourceGraphic" in2="holes" operator="out"/>
   </filter>
   <filter id="edge" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.028" numOctaves="2" seed="4" result="w"/><feDisplacementMap in="SourceGraphic" in2="w" scale="2.4" xChannelSelector="R" yChannelSelector="G"/></filter>
 </defs></svg>
