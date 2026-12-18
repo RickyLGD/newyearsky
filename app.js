@@ -26,10 +26,12 @@
       try { localStorage.removeItem(pre(k)); } catch {}
     },
   };
-  function prepareCreation() {
-    const previous = store.get('creating');
+  // Keep retries durable across reloads, without sharing a key across nicknames.
+  // The legacy 'creating' value has no name binding, so never replay it.
+  function prepareCreation(slot) {
+    const previous = store.get(slot);
     const key = /^[a-f0-9]{48}$/.test(previous || '') ? previous : randHex(24);
-    return store.set('creating', key) ? key : null;
+    return store.set(slot, key) ? key : null;
   }
   function rememberOwner(id, key) {
     return store.set('owner.' + id, key) && store.set('mine', id);
@@ -78,6 +80,35 @@
   const ROUTES = [CFG.api ? { via: 'proxy', url: (fn) => `${CFG.api}/${fn}` } : null, { via: 'direct', url: (fn) => `${CFG.url}/rest/v1/rpc/${fn}` }].filter(Boolean);
   let route = Math.min(+(sess.get('route') || 0) || 0, ROUTES.length - 1);
   const track = (ev, p) => { try { window.NYS_TRACK && NYS_TRACK.capture(ev, p); } catch (e) {} };
+  // Mirror nys.clean for comparing a recovered receipt. Leave draft text intact.
+  function receiptText(value) {
+    return (value || '').replace(/[\x01-\x08\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+      .replace(/^ +| +$/g, '').replace(/[ \t\n]{3,}/g, '  ');
+  }
+  function validReceipt(mine) {
+    return !!mine && typeof mine.id === 'string' && !!mine.id.trim() &&
+      typeof mine.message === 'string' && !!mine.message.trim() &&
+      typeof mine.signer === 'string' && Number.isInteger(mine.tube) &&
+      mine.tube >= 0 && mine.tube <= 4 && ['ju','xing','xin'].includes(mine.shape);
+  }
+  function validTime(value) {
+    return typeof value === 'string' &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+      Number.isFinite(Date.parse(value)) &&
+      new Date(value.slice(0,10) + 'T00:00:00Z').toISOString().slice(0,10) === value.slice(0,10);
+  }
+  function validResponse(fn, body, data) {
+    if (data.error) return typeof data.error === 'string';
+    if (fn === 'nys_create_once') return typeof data.id === 'string' && /^[a-z0-9]{1,10}$/.test(data.id);
+    if (fn === 'nys_get_sky') {
+      return data.id === body.p_id && ['owner','friend'].includes(data.role) &&
+        validTime(data.now) && validTime(data.unlock_at) && typeof data.unlocked === 'boolean' &&
+        (data.mine == null || validReceipt(data.mine));
+    }
+    if (fn === 'nys_add_firework') return validReceipt(data.mine) &&
+      Number.isInteger(data.count) && data.count > 0;
+    return true;
+  }
   async function rpcOnce(i, fn, body, ms) {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), ms);
     try {
@@ -87,9 +118,7 @@
       if (!r.ok) return { data: { error: 'network' } };
       let j = null; try { j = await r.json(); } catch (e) { return { retry: true }; } // 回来的不是 JSON（比如静态站的 404 页）
       if (!j || typeof j !== 'object' || Array.isArray(j)) return { retry:true };
-      if (!j.error && ((fn === 'nys_create_once' && !/^[a-z0-9]{1,10}$/.test(j.id || '')) ||
-          (fn === 'nys_get_sky' && (j.id !== body.p_id || !['owner','friend'].includes(j.role))) ||
-          (fn === 'nys_add_firework' && !j.mine))) return {retry:true};
+      if (!validResponse(fn, body, j)) return {retry:true};
       return { data: j };
     } catch (e) { return { retry: true }; } finally { clearTimeout(timer); }
   }
@@ -239,14 +268,15 @@
         // Check the sender's receipt even if the first route lost its response.
         const receipt = await readSky(skyId, null);
         if (!receipt.mine) return { error: receipt.error || r.error };
-        const mine = receipt.mine;
-        if (mine.message !== body.p_message || (mine.signer || '') !== (body.p_signer || '') ||
-            (!wrapped && (mine.shape !== body.p_shape || mine.tube !== body.p_tube))) {
-          return { error: 'already_sent' };
-        }
         r = receipt;
       }
       if (r.error) return r;
+      const mine = r.mine;
+      if (receiptText(mine.message) !== receiptText(body.p_message) ||
+          receiptText(mine.signer) !== receiptText(body.p_signer) ||
+          (!wrapped && (mine.shape !== body.p_shape || mine.tube !== body.p_tube))) {
+        return { error: 'already_sent' };
+      }
       readVersion++;
       store.set('answers.'+skyId,'');
       if (d.name) store.set('signer', d.name); // 以后自己开夜空时，昵称框先填上这个署名
@@ -541,14 +571,19 @@
     const name = $('ownerName').value.trim();
     if (!name) return fieldErr($('ownerName'), $('nameErr'), t('err_name_required'));
     if (creating) return; creating = true; $('createBtn').querySelector('span').textContent = t('creating');
-    const key = prepareCreation();
+    const slot = 'creating.' + name;
+    const key = prepareCreation(slot);
+    $('ownerName').readOnly = true;
     const r = key ? await rpc('nys_create_once', { p_name:name, p_lang:lang, p_key:key, p_device:friendKey }) : {error:'storageFail'};
+    $('ownerName').readOnly = false;
     creating = false; $('createBtn').querySelector('span').textContent = t('createGo');
     if (!r.error && !rememberOwner(r.id,key)) r.error='storageFail';
     if (r.error === 'storageFail') return fieldErr($('ownerName'), $('nameErr'), t('storageFail'));
+    if (r.error && r.error !== 'network' && store.get(slot) === key) store.clear(slot);
     if (r.error) track('create_failed', { error: r.error });
     if (r.error) return /^(too_long|blocked|name_required)$/.test(r.error) ? fieldErr($('ownerName'), $('nameErr'), t('err_' + r.error)) : sky.toast(t('err_' + r.error), 3200);
-    store.clear('creating'); skyId = r.id; app.mode = 'loading'; cleanUrl(); sky.tick();
+    if (store.get(slot) === key) store.clear(slot);
+    skyId = r.id; app.mode = 'loading'; cleanUrl(); sky.tick();
     track('sky_created', { sky_id: r.id, name_len: [...name].length });
     $('createWrap').hidden = true; document.getElementById('toast').hidden = true; justMade = true; await refresh();
   });

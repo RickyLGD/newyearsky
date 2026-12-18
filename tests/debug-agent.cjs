@@ -72,6 +72,59 @@ const tests={
     const g=fixture(({fn})=>fn==='nys_get_sky'?sky():{id},'',f.data);await g.create();
     assert.equal(g.calls[0].body.p_key,f.calls[0].body.p_key);
   },
+  async separateTabs(){
+    const data=new Map(), fail=()=>({status:503});
+    const a=fixture(fail,'',data), b=fixture(fail,'',data);
+    b.el('ownerName').value='Other';
+    await Promise.all([a.create(),b.create()]);
+    assert(a.calls[0].body.p_key!==b.calls[0].body.p_key);
+    await a.create();
+    assert(a.calls[0].body.p_key===a.calls[2].body.p_key);
+  },
+  async renameAfterTimeout(){
+    const f=fixture(()=>({status:502}));
+    await f.create();
+    f.el('ownerName').value='Other';
+    await f.create();
+    assert(f.calls[0].body.p_key!==f.calls[2].body.p_key);
+  },
+  async normalizedReceipt(){
+    const mine={id:'one',message:'新年  快乐',signer:'小  雨',tube:0,shape:'ju'};
+    const f=fixture(r=>r.fn==='nys_get_sky'?{...sky(),role:'friend',mine,count:1}:{error:'already_sent'},'?s='+id);
+    await tick();
+    const result=await f.api.add({msg:'新年   快乐',name:'小    雨',ink:0,shape:'ju'});
+    assert.equal(result.item.id,'one');
+  },
+  async partialReceipt(){
+    const mine={id:'one',message:'QA',signer:'',tube:0,shape:'ju'};
+    let healthy=false;
+    const f=fixture((r,n)=>{
+      const record=healthy||n===1?mine:{};
+      return r.fn==='nys_get_sky'?{...sky(),role:'friend',mine:record,count:1}:{mine:record,count:1};
+    },'?s='+id);
+    await tick();
+    const draft={msg:'QA',name:'',ink:0,shape:'ju'};
+    f.api.draft.set(draft);
+    f.data.set('nys.answers.'+id,'[1,2,3]');
+    assert.equal((await f.api.add(draft)).error,'network');
+    assert.equal(f.api.draft.get().msg,'QA');
+    assert.equal(f.data.get('nys.answers.'+id),'[1,2,3]');
+    assert(!f.events.some(([k])=>k==='firework_sent'));
+    healthy=true;
+    assert.equal((await f.api.add(draft)).item.id,'one');
+  },
+  async invalidTime(){
+    for(const bad of [{now:'bad'},{unlock_at:null},{now:'2026-02-30T00:00:00Z'}]){
+      const f=fixture((r,n)=>n===1?{...sky(),...bad}:sky(),'?s='+id);
+      await tick();
+      assert.equal(f.calls.length,2);
+      assert.notEqual(f.calls[0].url,f.calls[1].url);
+      assert.equal(f.views.length,1);
+    }
+    const f=fixture((r,n)=>n<=2?{...sky(),now:null}:{...sky(),now:'2026-12-18T10:00:00.123456+00:00'},'?s='+id);
+    await tick();assert.equal(f.views.length,0);
+    f.api.main({});await tick();assert.equal(f.views.length,1);
+  },
   async receipt(){
     const mine={id:'one',message:'QA',shape:'ju',tube:0,signer:''};
     const f=fixture(({fn},n)=>fn==='nys_get_sky'?{...sky(),role:'friend',mine,count:1}:
