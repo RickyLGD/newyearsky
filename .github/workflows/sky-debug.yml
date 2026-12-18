@@ -1,0 +1,20 @@
+name: Sky offline checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          for script in *.js; do node --check "$script"; done
+          for test in tests/*.cjs; do node "$test"; done

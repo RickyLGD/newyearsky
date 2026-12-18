@@ -241,3 +241,8 @@ html[lang="en"] .card-wrap.finale { padding-bottom: calc(196px + var(--sb)); } /
 .mini-link { display: none; margin: 6px auto 0; min-height: 44px; padding: 0 16px; border: 0; background: none; color: #8a6d4e; font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .in-wx .mini-link { display: block; }
 .in-wx .linkbox { display: none; }
+
+.in-wx.manual-copy .linkbox { display: flex; }
+.in-wx.manual-copy #copyMini { display: none; }
+.mini-link.recovery { display: block; margin: 0 auto; }
+#privateCode { user-select: text; -webkit-user-select: text; font-size: 16px; }

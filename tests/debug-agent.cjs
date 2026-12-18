@@ -1,0 +1,96 @@
+// Offline regression runner. Execute the production scripts with simulated storage,
+// transport, UI controls and clock events. Never contact an actual database.
+const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
+const {webcrypto:crypto}=require('node:crypto');
+const source=file=>fs.readFileSync(__dirname+'/../'+file,'utf8');
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const id='debugsky', noop=()=>{}, base='https://example.invalid/';
+function fixture(handler,params='',data=new Map()){
+  const calls=[],views=[],controls={},timers=[],events=[];
+  let failWrite=false,api,redirect;
+  function el(name){
+    const classes=new Set();
+    return controls[name]??={hidden:true,value:'',dataset:{},style:{},insertAdjacentHTML:noop,
+      focus:noop,select:noop,remove:noop,setSelectionRange:noop,
+      classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),toggle:noop,contains:c=>classes.has(c)},
+      querySelector:s=>el(name+s),addEventListener(type,cb){this['on'+type]=cb}};
+  }
+  const document={documentElement:{},getElementById:n=>n==='signs'?null:el(n),querySelectorAll:()=>[],
+    addEventListener(t,f){this[t]=f},body:{append:noop},createElement:el,execCommand:()=>false};
+  const location={href:base+params,search:params,replace:url=>redirect=url};
+  const localStorage={getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),
+    setItem(k,v){if(failWrite)throw Error('QuotaExceededError');data.set(k,v)}};
+  const env={WB:{},warmBloom:noop,NYS_CONFIG:{api:'/proxy',url:'https://direct.invalid'},crypto,document,location,localStorage,
+    navigator:{language:'zh',userAgent:'MicroMessenger'},history:{replaceState:noop},URL,URLSearchParams,
+    AbortController,setTimeout,clearTimeout,setInterval:f=>timers.push(f),clearInterval:noop,
+    NYS_TRACK:{set:noop,capture:(type,props)=>events.push([type,props])},
+    startSky(t){api=t;return {load:v=>views.push(v),tick:noop,relabel:noop,toast:noop}},
+    async fetch(url,opt){
+      const request={url,fn:url.split('/').pop(),body:JSON.parse(opt.body)};
+      calls.push(request);
+      const r=await handler(request,calls.length);
+      const status=r.status||200;
+      return {ok:status===200,status,json:async()=>r};
+    }};
+  env.window=env;
+  vm.createContext(env);
+  for(const file of ['i18n.js','impression.js','app.js'])vm.runInContext(source(file),env,{filename:file});
+  el('ownerName').value='QA';
+  return {el,calls,views,data,events,api,create:()=>el('createBtn').onclick(),
+    refresh:()=>document.visibilitychange(),block:v=>failWrite=v,redirect:()=>redirect};
+}
+const sky=(unlocked=false)=>({id,role:'owner',owner_name:'QA',items:[],count:0,unlocked,
+  now:new Date().toISOString(),unlock_at:'2026-12-31T16:00:00Z'});
+const tests={
+  async storage(){
+    const f=fixture(()=>({id}));
+    f.block(true);await f.create();
+    assert.equal(f.calls.length,0);assert.equal(f.el('nameErr').hidden,false);
+  },
+  async replay(){
+    const f=fixture(({fn},n)=>{if(n===1)throw Error('lost response');return fn==='nys_get_sky'?sky():{id}});
+    await f.create();
+    assert.equal(f.calls.length,3);assert.deepEqual(f.calls[0].body,f.calls[1].body);
+    assert.notEqual(f.calls[0].url,f.calls[1].url);
+    const key=f.data.get('nys.owner.'+id);
+    assert.equal(key.length,48);assert.equal(f.el('shareWrap').hidden,false);
+    assert.equal(f.el('shareLink').value,base+'sky.html?s='+id);
+    f.el('backupSky').onclick();
+    const code=f.el('privateCode').value;
+    assert(code.endsWith(key));assert(!JSON.stringify(f.events).includes(key));
+    const restore=fixture(()=>sky());restore.el('restoreSky').onclick();
+    restore.el('privateCode').value=code;await restore.el('privateGo').onclick();
+    assert.equal(restore.redirect(),base+'sky.html?s='+id);
+    assert.equal(restore.data.get('nys.owner.'+id),key);
+    const wrong=fixture(()=>({...sky(),role:'friend'}));wrong.el('restoreSky').onclick();
+    wrong.el('privateCode').value=code;await wrong.el('privateGo').onclick();
+    assert.equal(wrong.redirect(),undefined);assert(!wrong.data.has('nys.mine'));
+    await f.el('copyMini').onclick();assert(f.el('shareWrap').classList.contains('manual-copy'));
+  },
+  async resume(){
+    const f=fixture(()=>({status:503}));await f.create();
+    const g=fixture(({fn})=>fn==='nys_get_sky'?sky():{id},'',f.data);await g.create();
+    assert.equal(g.calls[0].body.p_key,f.calls[0].body.p_key);
+  },
+  async receipt(){
+    const mine={id:'one',message:'QA',shape:'ju',tube:0,signer:''};
+    const f=fixture(({fn},n)=>fn==='nys_get_sky'?{...sky(),role:'friend',mine,count:1}:
+      n===2?{status:502}:{error:'already_sent'},'?s='+id);
+    await tick();
+    const r=await f.api.add({msg:'QA',name:'',ink:0,shape:'ju'});
+    assert.equal(r.item.id,'one');assert.equal(f.calls.length,4);
+    assert.equal(f.calls[3].body.p_friend_key,f.calls[1].body.p_friend_key);
+    const edited=await f.api.add({msg:'different',name:'',ink:0,shape:'ju'});
+    assert.equal(edited.error,'already_sent');
+  },
+  async midnight(){
+    let release;
+    const f=fixture((_,n)=>n===1?new Promise(r=>release=r):sky(false),'?s='+id,new Map([['nys.cheer.'+id,'1']]));
+    f.refresh();f.refresh();assert.equal(f.calls.length,1);
+    release(sky(true));await tick();f.refresh();await tick();
+    assert.equal(f.calls.length,2);assert.equal(f.views.at(-1).after,true);
+  }
+};
+(async()=>{for(const [name,test] of Object.entries(tests)){
+  try{await test();console.log('PASS',name)}catch(err){console.error('FAIL',name,err);process.exitCode=1}
+}})();

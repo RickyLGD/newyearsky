@@ -3,7 +3,7 @@
 // 规则（见 .github/claude-review.md）：只收 POST、只转白名单里的 nys_ 函数、请求体有大小上限、只转到 /rest/v1/rpc/<名字>。
 const SUPABASE = 'https://jwbvihmgraiqobyxievn.supabase.co';
 const PUBLISHABLE_KEY = 'sb_publishable_HleuDPBzRCcb08dh15UxAQ_UYYNOeW-'; // 公开钥匙，本来就在网页里
-const ALLOW = new Set(['nys_get_sky', 'nys_create_sky', 'nys_add_firework', 'nys_mark_opened']); // 不含测试函数
+const ALLOW = new Set(['nys_get_sky', 'nys_create_sky', 'nys_create_once', 'nys_add_firework', 'nys_mark_opened']); // 不含测试函数
 const MAX_BODY = 4096; // 字节；最长的请求（放烟花）也远小于这个
 
 const reply = (status, obj, extra) =>

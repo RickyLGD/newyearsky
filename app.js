@@ -7,11 +7,37 @@
 
   // ---------- 本机存储：所有键以 nys. 开头；读写失败（隐私模式等）就退回内存 ----------
   const pre = k => 'nys.' + k;
-  const mem = {};
+  const mem = new Map();
   const store = {
-    get(k) { try { return localStorage.getItem(pre(k)); } catch (e) { return mem[k] ?? null; } },
-    set(k, v) { mem[k] = v; try { localStorage.setItem(pre(k), v); } catch (e) {} },
+    get(k) {
+      if (mem.has(k)) return mem.get(k);
+      try { return localStorage.getItem(pre(k)); } catch { return null; }
+    },
+    set(k, v) {
+      try {
+        localStorage.setItem(pre(k), v);
+        if (localStorage.getItem(pre(k)) === v) { mem.delete(k); return true; }
+      } catch {}
+      mem.set(k, v);
+      return false;
+    },
+    clear(k) {
+      mem.delete(k);
+      try { localStorage.removeItem(pre(k)); } catch {}
+    },
   };
+  function prepareCreation() {
+    const previous = store.get('creating');
+    const key = /^[a-f0-9]{48}$/.test(previous || '') ? previous : randHex(24);
+    return store.set('creating', key) ? key : null;
+  }
+  function rememberOwner(id, key) {
+    return store.set('owner.' + id, key) && store.set('mine', id);
+  }
+  function parseBackup(value) {
+    const match = /^NYS1[.]([a-z0-9]{1,10})[.]([a-zA-Z0-9_-]{32,128})$/.exec(value.trim());
+    return match ? {id:match[1],key:match[2]} : null;
+  }
   const sess = {
     get(k) { try { return sessionStorage.getItem('nys.' + k); } catch (e) { return null; } },
     set(k, v) { try { sessionStorage.setItem('nys.' + k, v); } catch (e) {} },
@@ -47,7 +73,7 @@
   let friendKey = store.get('friend');
   if (!friendKey || friendKey.length < 32) { friendKey = randHex(24); store.set('friend', friendKey); }
 
-  // ---------- 后台：只调用 5 个 nys_ 函数 ----------
+  // ---------- 后台 ----------
   // 两条路：先走自己域名上的转发（国内连得上），转发不存在或不通就直连 Supabase。走通的那条记在本次会话里，下次直接用。
   const ROUTES = [CFG.api ? { via: 'proxy', url: (fn) => `${CFG.api}/${fn}` } : null, { via: 'direct', url: (fn) => `${CFG.url}/rest/v1/rpc/${fn}` }].filter(Boolean);
   let route = Math.min(+(sess.get('route') || 0) || 0, ROUTES.length - 1);
@@ -57,17 +83,22 @@
     try {
       const r = await fetch(ROUTES[i].url(fn), { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
       // 404/405：这条路不存在（比如转发还没部署）；5xx：转发或上游出错。这几种换另一条路再试
-      if (r.status === 404 || r.status === 405 || r.status >= 500) return { retry: true };
+      if ([404, 405, 408].includes(r.status) || r.status >= 500) return { retry: true };
       if (!r.ok) return { data: { error: 'network' } };
       let j = null; try { j = await r.json(); } catch (e) { return { retry: true }; } // 回来的不是 JSON（比如静态站的 404 页）
-      return { data: j || { error: 'network' } };
+      if (!j || typeof j !== 'object' || Array.isArray(j)) return { retry:true };
+      if (!j.error && ((fn === 'nys_create_once' && !/^[a-z0-9]{1,10}$/.test(j.id || '')) ||
+          (fn === 'nys_get_sky' && (j.id !== body.p_id || !['owner','friend'].includes(j.role))) ||
+          (fn === 'nys_add_firework' && !j.mine))) return {retry:true};
+      return { data: j };
     } catch (e) { return { retry: true }; } finally { clearTimeout(timer); }
   }
   async function rpc(fn, body) {
     if (CFG.mock) return { error: 'network' };
+    const start = route;
     for (let k = 0; k < ROUTES.length; k++) {
-      const i = (route + k) % ROUTES.length;
-      const res = await rpcOnce(i, fn, body, k === 0 && ROUTES.length > 1 ? 7000 : 12000);
+      const i = (start + k) % ROUTES.length;
+      const res = await rpcOnce(i, fn, body, k === 0 && ROUTES.length > 1 ? 3500 : 8000);
       if (res.retry) continue;
       if (i !== route) { route = i; sess.set('route', String(i)); }
       if (window.NYS_TRACK) NYS_TRACK.set({ via: ROUTES[i].via });
@@ -204,13 +235,19 @@
         ['zh','en'].some(l=>SkySigns.phrase(answers,l)===d.msg)));
       const body = { p_id: skyId, p_friend_key: friendKey, p_tube: wrapped?Math.floor(Math.random()*5):d.ink, p_shape: wrapped?['ju','xin','xing'][Math.floor(Math.random()*3)]:d.shape, p_message: wrapped?d.msg+(answers.length===3?" ✧":" ✦"):d.msg, p_signer: d.name };
       let r = await rpc('nys_add_firework', body);
-      if (r.error === 'network') { // 网断了：等一下自动再试一次
-        await new Promise((ok) => setTimeout(ok, 1200));
-        r = await rpc('nys_add_firework', body);
-        // 第一次其实放成功了、只是回包丢了：服务器会说 already_sent，取回自己那支，当作成功
-        if (r.error === 'already_sent') { const g = await rpc('nys_get_sky', { p_id: skyId, p_owner_key: null, p_friend_key: friendKey }); if (g.mine) return { item: toItem(g.mine, true), count: g.count }; }
+      if (r.error === 'already_sent' || r.error === 'network') {
+        // Check the sender's receipt even if the first route lost its response.
+        const receipt = await readSky(skyId, null);
+        if (!receipt.mine) return { error: receipt.error || r.error };
+        const mine = receipt.mine;
+        if (mine.message !== body.p_message || (mine.signer || '') !== (body.p_signer || '') ||
+            (!wrapped && (mine.shape !== body.p_shape || mine.tube !== body.p_tube))) {
+          return { error: 'already_sent' };
+        }
+        r = receipt;
       }
       if (r.error) return r;
+      readVersion++;
       store.set('answers.'+skyId,'');
       if (d.name) store.set('signer', d.name); // 以后自己开夜空时，昵称框先填上这个署名
       track('firework_sent', { sky_id: skyId, ...(answers.length ? {} : {tube:d.ink,shape:d.shape}), has_message: !!(d.msg && d.msg.trim()), signed: !!d.name, sky_count: r.count });
@@ -246,7 +283,7 @@
         app.zeroAt = Date.now();
         if (app.sawCount && !store.get('cheer.' + skyId)) { store.set('cheer.' + skyId, '1'); celebrate('full'); }
       }
-      if (!zeroPoll) { zeroPoll = -1; setTimeout(() => { if (zeroPoll !== -1) return; zeroPoll = setInterval(() => refresh(true), 3000 + Math.random() * 2000); refresh(true); }, Math.random() * 1500); }
+      if (!zeroPoll) { zeroPoll = -1; setTimeout(() => { if (zeroPoll !== -1) return; zeroPoll = setInterval(() => { if (!document.hidden) refresh(true); }, 3000 + Math.random() * 2000); refresh(true); }, Math.random() * 1500); }
     },
   };
   let zeroPoll = null, lastSec = '';
@@ -256,12 +293,25 @@
 
   // ---------- 读一片夜空 ----------
   // quiet：后台定时刷新、切回页面时的刷新，失败了不打扰人；只有用户自己点的操作失败才提示
-  async function refresh(quiet) {
+  let activeRead = null, readVersion = 0;
+  function refresh(quiet) {
+    if (!skyId || (quiet && document.hidden)) return;
+    if (activeRead && activeRead.id === skyId) return activeRead.promise;
+    const task = {id:skyId};
+    activeRead = task;
+    task.promise = applyRefresh(quiet, task.id, ++readVersion).finally(() => {
+      if (activeRead === task) activeRead = null;
+    });
+    return task.promise;
+  }
+  async function applyRefresh(quiet, id, version) {
     if (!skyId) return;
     const ownerKey = store.get('owner.' + skyId), firstLoad = app.mode === 'loading';
     const initial=pending?.id===skyId?pending:null;pending=null;
     const t0=initial?.time??Date.now();
     const r=await (initial?.promise??readSky(skyId,ownerKey));
+    if (version !== readVersion || id !== skyId) return;
+    if (app.data?.id === id && app.data.unlocked && r.unlocked === false) return;
     const t1 = Date.now();
     if (r.error === 'not_found') { sky.toast(t('notFound'), 3200); skyId = null; cleanUrl(); return landing(); }
     if (r.error) {
@@ -296,13 +346,14 @@
     }
     if (window.SkyMotion && SkyMotion.setLively) SkyMotion.setLively(app.mode === 'friend' && r.unlocked);
     if (firstLoad && app.mode==='friend' && !r.mine) openSigns();
-    if(firstLoad && app.mode==='owner' && qs.has('reply') && !justMade)openShare();
-    if (firstLoad) stampCart(); // 打开链接：数据到了，题签像开好夜空时那样盖章落下
+
+    if (firstLoad && !justMade) stampCart(); // 打开链接：数据到了，题签像开好夜空时那样盖章落下
     if (r.unlocked && !store.get('cheer.' + skyId)) {
       store.set('cheer.' + skyId, '1');
       // 零点后才新开的夜空：开它的人不演。陪着数过倒数、只是后台先回了话：照样演完整版。其他（零点后才第一次打开）：迟到版
       if (!justMade) celebrate(app.sawCount ? 'full' : 'late'); // 同步演：迟到版的“元旦快乐！”直接顶替平常那句，不先闪一下
     }
+    if (firstLoad && app.mode==='owner' && (justMade || qs.has('reply'))) openShare();
   }
   // 零点仪式。full：陪着数到零点的人——撕页、朱红大印章、年兽跳、孔明灯、流星；late：零点后才第一次打开——只有灯、跳和一句“元旦快乐”
   // 不放烟花（烟花一次只放一支、只放朋友的）
@@ -391,6 +442,7 @@
       <input id="ownerName" maxlength="12" autocomplete="nickname" data-tp="namePh">
       <p class="field-err" id="nameErr" hidden></p>
       <button class="fuse" id="createBtn"><i></i><span data-t="createGo"></span></button>
+      <button class="mini-link recovery" id="restoreSky" data-t="restoreSky" type="button"></button>
     </div></div>
     <div class="sheet-wrap" id="shareWrap" hidden><div class="sheet">
       <button class="sheet-close" type="button" data-close data-ta="close">×</button>
@@ -400,6 +452,15 @@
       <button class="mini-link" id="copyMini" type="button" data-t="copyLink"></button>
       <div class="linkbox"><input id="shareLink" readonly data-ta="inviteLink"><button class="pill" id="copyShare" type="button" data-t="copyLink"></button></div>
       <p class="owner-note" data-t="ownerKeyNote"></p>
+      <button class="mini-link recovery" id="backupSky" data-t="backupSky" type="button"></button>
+    </div></div>
+    <div class="sheet-wrap" id="privateWrap" hidden><div class="sheet">
+      <button class="sheet-close" type="button" data-close data-ta="close">×</button>
+      <h2 id="privateTitle"></h2>
+      <p class="owner-note" data-t="privateNote"></p>
+      <input id="privateCode" autocomplete="off" spellcheck="false" autocapitalize="off" data-ta="privateLabel">
+      <p class="field-err" id="privateErr" hidden></p>
+      <button class="fuse" id="privateGo" type="button"><span></span></button>
     </div></div>
     <div class="wx-guide" id="wxGuide" hidden>
       <svg class="wx-arrow" viewBox="0 0 120 150" aria-hidden="true"><path d="M20 144 C24 112 40 84 62 62 C76 48 88 38 100 26" /><path d="M74 21 C84 22 92 21 102 19 C100 29 99 38 99 47" /></svg>
@@ -435,18 +496,61 @@
     }
     $('createWrap').hidden = false; track('create_open'); if (focus) setTimeout(() => nm.focus({ preventScroll: true }), 380);
   }
+  function closePrivate() {
+    $('privateWrap').hidden = true;
+    $('privateCode').value = '';
+  }
+  function privatePanel(backup) {
+    const code = $('privateCode');
+    if (backup && (app.mode !== 'owner' || !store.get('owner.' + skyId))) return;
+    code.readOnly = backup;
+    code.value = backup ? 'NYS1.' + skyId + '.' + store.get('owner.' + skyId) : '';
+    $('privateErr').hidden = true;
+    const label = backup ? 'backupSky' : 'restoreSky';
+    $('privateTitle').dataset.t = label;
+    $('privateTitle').textContent = t(label);
+    const span = $('privateGo').querySelector('span');
+    span.dataset.t = backup ? 'close' : 'restoreSky';
+    span.textContent = t(span.dataset.t);
+    $('privateWrap').hidden = false;
+    if (backup) code.select(); else code.focus();
+  }
+  $('restoreSky').onclick = () => privatePanel(false);
+  $('backupSky').onclick = () => privatePanel(true);
+  $('privateWrap').onclick = e => {
+    if (e.target === $('privateWrap') || e.target.closest('[data-close]')) closePrivate();
+  };
+  $('privateGo').onclick = async () => {
+    const code = $('privateCode'), btn = $('privateGo');
+    if (code.readOnly) return closePrivate();
+    const fail = key => fieldErr(code, $('privateErr'), t(key));
+    const input = code.value, data = parseBackup(input);
+    if (!data) return fail('badBackup');
+    btn.disabled = true;
+    const r = await readSky(data.id, data.key);
+    btn.disabled = false;
+    if ($('privateWrap').hidden || code.value !== input || code.readOnly) return;
+    if (r.error === 'network') return fail('err_network');
+    if (r.role !== 'owner') return fail('badBackup');
+    if (!rememberOwner(data.id, data.key)) return fail('storageFail');
+    closePrivate();
+    location.replace(skyUrl(data.id));
+  };
   let creating = false;
   $('createBtn').addEventListener('click', async () => {
     const name = $('ownerName').value.trim();
     if (!name) return fieldErr($('ownerName'), $('nameErr'), t('err_name_required'));
     if (creating) return; creating = true; $('createBtn').querySelector('span').textContent = t('creating');
-    const r = await rpc('nys_create_sky', { p_name: name, p_lang: lang, p_dev: null });
+    const key = prepareCreation();
+    const r = key ? await rpc('nys_create_once', { p_name:name, p_lang:lang, p_key:key, p_device:friendKey }) : {error:'storageFail'};
     creating = false; $('createBtn').querySelector('span').textContent = t('createGo');
+    if (!r.error && !rememberOwner(r.id,key)) r.error='storageFail';
+    if (r.error === 'storageFail') return fieldErr($('ownerName'), $('nameErr'), t('storageFail'));
     if (r.error) track('create_failed', { error: r.error });
     if (r.error) return /^(too_long|blocked|name_required)$/.test(r.error) ? fieldErr($('ownerName'), $('nameErr'), t('err_' + r.error)) : sky.toast(t('err_' + r.error), 3200);
-    skyId = r.id; store.set('owner.' + r.id, r.owner_key); store.set('mine', r.id); cleanUrl();
+    store.clear('creating'); skyId = r.id; app.mode = 'loading'; cleanUrl(); sky.tick();
     track('sky_created', { sky_id: r.id, name_len: [...name].length });
-    $('createWrap').hidden = true; document.getElementById('toast').hidden = true; justMade = true; await refresh(); openShare();
+    $('createWrap').hidden = true; document.getElementById('toast').hidden = true; justMade = true; await refresh();
   });
   let justMade = false;
 
@@ -465,6 +569,7 @@
     if(to)sess.set('returnTo','');
     $('shareWrap').querySelector('h2').textContent=to?(lang==='zh'?'邀请 '+to+' 回赠':'Invite '+to+' back'):t('shareTitle');
     $('shareLink').value = skyUrl(skyId);
+    $('shareWrap').classList.remove('manual-copy');
     $('shareGoTxt').textContent = t(isWeChat ? 'shareGoWx' : 'shareGo');
     $('shareWrap').classList.toggle('in-wx', isWeChat); // 微信里不露长网址：主按钮指向右上角，复制链接退成一行小字
     $('shareWrap').hidden = false; track('share_open', { sky_id: skyId, just_made: justMade });
@@ -493,7 +598,14 @@
   }
   $('copyShare').addEventListener('click', async () => { track('share_click', { sky_id: skyId, method: 'copy_link' }); if (!(await copyText($('shareLink').value, $('copyShare')))) { $('shareLink').select(); sky.toast(t('copyFail'), 3200); } });
   $('shareLink').addEventListener('click', (e) => e.target.select());
-  $('copyMini').addEventListener('click', async () => { track('share_click', { sky_id: skyId, method: 'copy_link_wx' }); if (!(await copyText($('shareLink').value, $('copyMini')))) sky.toast(t('copyFail'), 3200); });
+  $('copyMini').addEventListener('click', async () => {
+    track('share_click', { sky_id: skyId, method: 'copy_link_wx' });
+    if (!(await copyText($('shareLink').value, $('copyMini')))) {
+      $('shareWrap').classList.add('manual-copy');
+      $('shareLink').select();
+      sky.toast(t('copyFail'), 3200);
+    }
+  });
   $('shareBtn').addEventListener('click', async () => {
     track('share_click', { sky_id: skyId, method: isWeChat ? 'wechat_guide' : navigator.share ? 'native_share' : 'copy_fallback' });
     if (isWeChat) { $('wxGuide').hidden = false; return; } // 微信里网页没法直接发卡片：指给他看右上角的「···」
