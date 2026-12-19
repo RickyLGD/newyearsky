@@ -7,8 +7,14 @@
   // Same type stacks, ink plates, mountains, windows and lanterns as the live scene.
   let plate,qrLoader;
   function loadImage(src){
-    const img=new Image();img.decoding='async';img.src=src;
-    return img.decode().then(()=>img);
+    // Some embedded browsers can paint a loaded image but have no decode().
+    return new Promise((resolve,reject)=>{
+      const img=new Image();
+      img.decoding='async';
+      img.onload=()=>resolve(img);
+      img.onerror=()=>reject(Error('Image unavailable'));
+      img.src=src;
+    });
   }
   function loadQR(){
     if(window.qrcode)return;
@@ -188,9 +194,13 @@
     save.download=report?'sky-2027.png':'invite-2027.png';
     const log=(event)=>window.NYS_TRACK?.capture((report?'finale_poster_':'invite_poster_')+event);
     save.onclick=()=>log('download_click');
-    close.onclick=()=>dlg.close?dlg.close():dlg.remove();
     let blobURL,revision=0;
-    dlg.onclose=()=>{if(blobURL)URL.revokeObjectURL(blobURL);dlg.remove();};
+    function cleanup(){
+      if(blobURL)URL.revokeObjectURL(blobURL);
+      dlg.remove();
+    }
+    close.onclick=()=>dlg.open && dlg.close ? dlg.close() : cleanup();
+    dlg.onclose=cleanup;
     row.append(close); body.append(hint,row); dlg.append(body); document.body.append(dlg);
     if(dlg.showModal) dlg.showModal(); else dlg.style.display='block';
     try {
@@ -211,8 +221,11 @@
           if(id!==revision||!dlg.isConnected)return;
           if(!blob){hint.hidden=false;hint.textContent=txt('请返回重试','Please retry');return;}
           if(blobURL)URL.revokeObjectURL(blobURL);
+          else log('view');
           img.src=save.href=blobURL=URL.createObjectURL(blob);
-          save.hidden=false;hint.hidden=true;
+          save.hidden=false;
+          hint.hidden=!/MicroMessenger|XiaoHongShu|RedNote/i.test(navigator.userAgent);
+          hint.textContent=txt('下载没反应？试试长按图片保存','If download fails, touch and hold the image to save it.');
         },'image/png');
       };
       if(document.fonts?.ready)await document.fonts.ready;
@@ -232,7 +245,6 @@
         }
       }
       row.append(save);
-      log('view');
     } catch {
       hint.hidden=false;hint.textContent=txt('年画生成失败，请返回重试','Could not print. Go back and retry.');
     }

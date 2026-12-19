@@ -19,11 +19,12 @@
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
   const base = {
     app: 'newyearsky',
+    is_xiaohongshu: /XiaoHongShu|RedNote/i.test(ua),
     is_wechat: /MicroMessenger/i.test(ua),
     is_mobile: /Mobi|Android|iPhone|iPad/i.test(ua),
     browser_lang: navigator.language || '',
     tz,
-    came_from: qs.get('from') || qs.get('utm_source') || ref || 'direct',
+    came_from: [qs.get('from'),qs.get('utm_source')].find(v=>v && /^[a-z0-9_-]{1,40}$/i.test(v)) || ref || 'direct',
   };
   const extra = {};
 
@@ -46,7 +47,7 @@
           api_key: P.key, event: 'nys_' + event, distinct_id: id, timestamp: new Date().toISOString(),
           properties: Object.assign({
             $current_url: location.origin + location.pathname, $host: location.host, $pathname: location.pathname,
-            $raw_user_agent: ua, $lib: 'nys-lite', $referrer: document.referrer || '$direct',
+            $raw_user_agent: ua, $lib: 'nys-lite', $referrer: ref || '$direct',
           }, base, extra, props || {}),
         });
         send(body, Math.min(first, targets.length - 1));

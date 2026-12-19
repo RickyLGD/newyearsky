@@ -329,38 +329,53 @@
         app.zeroAt = Date.now();
         if (app.sawCount && !store.get('cheer.' + skyId)) { store.set('cheer.' + skyId, '1'); celebrate('full'); }
       }
-      if (!zeroPoll) { zeroPoll = -1; setTimeout(() => { if (zeroPoll !== -1) return; zeroPoll = setInterval(() => { if (!document.hidden) refresh(true); }, 3000 + Math.random() * 2000); refresh(true); }, Math.random() * 1500); }
+      if (zeroPoll === null) zeroPoll = setTimeout(pollUnlock, Math.random() * 1500);
     },
   };
   let zeroPoll = null, lastSec = '';
+  function pollUnlock() {
+    zeroPoll = setTimeout(pollUnlock, 3000 + Math.random() * 2000);
+    refresh(true);
+  }
+  function stopUnlockPoll() {
+    clearTimeout(zeroPoll);
+    zeroPoll = null;
+  }
   const ledger = () => { try { return new Set(JSON.parse(store.get('opened.' + skyId) || '[]')); } catch (e) { return new Set(); } };
   if (qs.has('mute')) Sky.mute(true);
   let sky; sky = startSky(T);
 
   // ---------- 读一片夜空 ----------
   // quiet：后台定时刷新、切回页面时的刷新，失败了不打扰人；只有用户自己点的操作失败才提示
-  let activeRead = null, readVersion = 0;
+  let activeRead = null, readVersion = 0, lastReadAt = 0;
   function refresh(quiet) {
     if (!skyId || (quiet && document.hidden)) return;
     if (activeRead && activeRead.id === skyId) return activeRead.promise;
     const task = {id:skyId};
     activeRead = task;
-    task.promise = applyRefresh(quiet, task.id, ++readVersion).finally(() => {
+    task.promise = applyRefresh(quiet, task, ++readVersion).finally(() => {
       if (activeRead === task) activeRead = null;
     });
     return task.promise;
   }
-  async function applyRefresh(quiet, id, version) {
+  async function applyRefresh(quiet, task, version) {
     if (!skyId) return;
+    const id = task.id;
     // A background read can be the first successful load after a network error.
     const ownerKey = store.get('owner.' + skyId), firstLoad = app.mode === 'loading' || app.mode === 'error';
     const initial=pending?.id===skyId?pending:null;pending=null;
-    const t0=initial?.time??Date.now();
-    const r=await (initial?.promise??readSky(skyId,ownerKey));
+    let t0=initial?.time??Date.now();
+    let r=await (initial?.promise??readSky(skyId,ownerKey));
+    // If connectivity returned during a failing request, retry that read once
+    // after both routes finish. Never replay writes in response to online.
+    if (task.reconnected && r.error === 'network' && !document.hidden && version === readVersion && id === skyId) {
+      t0 = Date.now();
+      r = await readSky(id,ownerKey);
+    }
     if (version !== readVersion || id !== skyId) return;
     if (app.data?.id === id && app.data.unlocked && r.unlocked === false) return;
     const t1 = Date.now();
-    if (r.error === 'not_found') { sky.toast(t('notFound'), 3200); skyId = null; cleanUrl(); return landing(); }
+    if (r.error === 'not_found') { stopUnlockPoll(); sky.toast(t('notFound'), 3200); skyId = null; cleanUrl(); return landing(); }
     if (r.error) {
       // 第一次就没打开：别让按钮一直停在“正在打开”，换成“重新加载”
       if (app.mode === 'loading' || app.mode === 'error') { if (app.mode === 'loading') track('load_failed', { sky_id: skyId, error: r.error, ms: Date.now() - t0 }); app.mode = 'error'; sky.tick(); }
@@ -369,9 +384,12 @@
     }
     // 校准本机时间：服务器的“现在”大约是请求来回的正中间；只信来回最快的那一次（网慢时那次误差大）
     if (t1 - t0 <= app.rtt) { app.rtt = t1 - t0; app.offset = Date.parse(r.now) - (t0 + t1) / 2; }
+    lastReadAt = t1;
     app.data = r; app.unlockAt = Date.parse(r.unlock_at);
-    if (!r.unlocked && nowMs() < app.unlockAt) { app.zeroAt = 0; if (zeroPoll > 0) clearInterval(zeroPoll); zeroPoll = null; } // 回到零点前（测试开关）：下次到零点再算一次
-    if (r.unlocked && zeroPoll) { if (zeroPoll > 0) clearInterval(zeroPoll); zeroPoll = null; }
+    if (r.unlocked || nowMs() < app.unlockAt) {
+      if (!r.unlocked) app.zeroAt = 0;
+      stopUnlockPoll();
+    }
     app.mode = r.role === 'owner' ? 'owner' : 'friend';
     if (app.mode === 'owner') store.set('mine', skyId);
     document.title = t('docTitleSky', { owner: r.owner_name });
@@ -692,6 +710,14 @@
     else { landing(); if (qs.has('new')) setTimeout(() => openCreate(false), 450); }
   }
   // 页面开着时，每 30 秒悄悄更新一次（主人能看到新放进来的筒）；切回页面时也更新。失败了不提示
-  setInterval(() => { if (skyId && !document.hidden) refresh(true); }, 30000);
+  setInterval(() => {
+    const elapsed = Date.now() - lastReadAt;
+    if (zeroPoll === null && (elapsed < 0 || elapsed >= 3000)) refresh(true);
+  }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && skyId) refresh(true); });
+  window.addEventListener('online', () => {
+    if (!skyId || document.hidden) return;
+    if (activeRead?.id === skyId) activeRead.reconnected = true;
+    else refresh(true);
+  });
 })();

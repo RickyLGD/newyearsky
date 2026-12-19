@@ -6,7 +6,7 @@ const source=file=>fs.readFileSync(__dirname+'/../'+file,'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const id='debugsky', noop=()=>{}, base='https://example.invalid/';
 function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
-  const calls=[],views=[],controls={},timers=[],events=[];
+  const calls=[],views=[],controls={},timers=[],events=[],listeners={},polls=new Map();
   let failWrite=blocked,api,redirect,mounts=0;
   function el(name){
     const classes=new Set();
@@ -22,7 +22,13 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
     setItem(k,v){if(failWrite)throw Error('QuotaExceededError');data.set(k,v)}};
   const env={WB:{},warmBloom:noop,NYS_CONFIG:{api:'/proxy',url:'https://direct.invalid'},crypto,document,location,localStorage,
     navigator:{language:'zh',userAgent:'MicroMessenger'},history:{replaceState:noop},URL,URLSearchParams,
-    AbortController,setTimeout,clearTimeout,setInterval:f=>timers.push(f),clearInterval:noop,
+    AbortController,addEventListener:(t,f)=>listeners[t]=f,
+    setTimeout(f,ms){
+      if(f.name!=='pollUnlock')return setTimeout(f,ms);
+      const token=Symbol();polls.set(token,f);return token;
+    },
+    clearTimeout(token){if(!polls.delete(token))clearTimeout(token)},
+    setInterval:f=>timers.push(f),clearInterval:noop,
     NYS_TRACK:{set:noop,capture:(type,props)=>events.push([type,props])},
     startSky(t){api=t;return {load:v=>views.push(v),tick:noop,relabel:noop,toast:noop}},
     async fetch(url,opt){
@@ -39,11 +45,44 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
   env.SkySigns.mount=()=>mounts++;
   el('ownerName').value='QA';
   return {el,calls,views,data,events,api,mounts:()=>mounts,create:()=>el('createBtn').onclick(),
+    online:()=>listeners.online(),hidden:v=>document.hidden=v,periodic:()=>timers.at(-1)(),
+    polls,poll(){const [token,fn]=polls.entries().next().value;polls.delete(token);fn()},
     refresh:()=>document.visibilitychange(),block:v=>failWrite=v,redirect:()=>redirect};
 }
 const sky=(unlocked=false)=>({id,role:'owner',owner_name:'QA',items:[],count:0,unlocked,
   now:new Date().toISOString(),unlock_at:'2026-12-31T16:00:00Z'});
 const tests={
+  async onlineRecovery(){
+    const f=fixture((r,n)=>n<=2?{status:503}:{...sky(),role:'friend'},'?s='+id);
+    await tick();assert.equal(f.calls.length,2);
+    f.hidden(true);f.online();assert.equal(f.calls.length,2);
+    f.hidden(false);f.online();f.online();f.refresh();await tick();
+    assert.equal(f.mounts(),1);assert.equal(f.calls.length,3);
+    assert(f.calls.every(c=>c.fn==='nys_get_sky'));
+  },
+  async onlineDuringRead(){
+    let release;
+    const f=fixture((r,n)=>n===1?new Promise(resolve=>release=resolve):
+      n===2?{status:503}:{...sky(),role:'friend'},'?s='+id);
+    f.online();f.online();f.refresh();assert.equal(f.calls.length,1);
+    release({status:503});await tick();
+    assert.equal(f.mounts(),1);assert.equal(f.calls.length,3);
+    assert(!f.events.some(([k])=>k==='load_failed'));
+  },
+  async unlockPolling(){
+    const data=new Map([['nys.cheer.'+id,'1']]);
+    const f=fixture((r,n)=>({...sky(n>=3),now:'2026-12-31T16:00:01Z'}),'?s='+id,data);
+    await tick();f.api.zero();f.api.zero();
+    assert.equal(f.polls.size,1);
+    f.hidden(true);f.poll();assert.equal(f.calls.length,1);
+    f.hidden(false);f.poll();f.refresh();f.online();await tick();
+    assert.equal(f.calls.length,2);assert.equal(f.polls.size,1);
+    f.periodic();assert.equal(f.calls.length,2);
+    f.poll();await tick();
+    assert.equal(f.calls.length,3);assert.equal(f.polls.size,0);
+    f.periodic();assert.equal(f.calls.length,3);
+    assert.equal(f.views.at(-1).after,true);
+  },
   async quietRecovery(){
     const f=fixture((r,n)=>n<=2?{status:503}:{...sky(),role:'friend'},'?s='+id);
     await tick();assert.equal(f.views.length,0);
