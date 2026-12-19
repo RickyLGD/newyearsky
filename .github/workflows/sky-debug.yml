@@ -1,4 +1,6 @@
 name: Sky offline checks
+# Pass the push base to the follow-up review without a privileged artifact download.
+run-name: ${{ github.event_name == 'push' && format('Push from {0}', github.event.before) || 'Sky offline checks' }}
 on:
   push:
     branches: [main]
