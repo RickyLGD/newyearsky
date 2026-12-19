@@ -6,7 +6,9 @@
   const DEFAULT_UNLOCK = Date.UTC(2026, 11, 31, 16, 0, 0); // 北京时间 2027-01-01 00:00
 
   // ---------- 本机存储：所有键以 nys. 开头；读写失败（隐私模式等）就退回内存 ----------
-  const pre = k => 'nys.' + k;
+  const rehearsal = document.documentElement.dataset?.rehearsal === '1';
+  const backupPrefix = rehearsal ? 'NYST.' : 'NYS1.';
+  const pre = k => (rehearsal ? 'nys.rehearsal.' : 'nys.') + k;
   const mem = new Map();
   const store = {
     get(k) {
@@ -37,12 +39,13 @@
     return store.set('owner.' + id, key) && store.set('mine', id);
   }
   function parseBackup(value) {
-    const match = /^NYS1[.]([a-z0-9]{1,10})[.]([a-zA-Z0-9_-]{32,128})$/.exec(value.trim());
+    if (!value.trim().startsWith(backupPrefix)) return null;
+    const match = /^([a-z0-9]{1,10})[.]([a-zA-Z0-9_-]{32,128})$/.exec(value.trim().slice(backupPrefix.length));
     return match ? {id:match[1],key:match[2]} : null;
   }
   const sess = {
-    get(k) { try { return sessionStorage.getItem('nys.' + k); } catch (e) { return null; } },
-    set(k, v) { try { sessionStorage.setItem('nys.' + k, v); } catch (e) {} },
+    get(k) { try { return sessionStorage.getItem(pre(k)); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem(pre(k), v); } catch (e) {} },
   };
   const randHex = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -69,7 +72,7 @@
     history.replaceState(null, '', u.pathname + u.search);
   }
   cleanUrl();
-  const baseUrl = () => new URL('sky.html', location.href).href;
+  const baseUrl = () => new URL(rehearsal ? 'test.html' : 'sky.html', location.href).href;
   const skyUrl = (id) => baseUrl() + '?s=' + id;
 
   let friendKey = storedFriend() || validFriend(sess.get('friend')) || randHex(24);
@@ -91,7 +94,7 @@
 
   // ---------- 后台 ----------
   // 两条路：先走自己域名上的转发（国内连得上），转发不存在或不通就直连 Supabase。走通的那条记在本次会话里，下次直接用。
-  const ROUTES = [CFG.api ? { via: 'proxy', url: (fn) => `${CFG.api}/${fn}` } : null, { via: 'direct', url: (fn) => `${CFG.url}/rest/v1/rpc/${fn}` }].filter(Boolean);
+  const ROUTES = rehearsal ? [{ via:'rehearsal', url:()=>CFG.url+'/rest/v1/rpc/nys_rehearsal_rpc' }] : [CFG.api ? { via: 'proxy', url: (fn) => `${CFG.api}/${fn}` } : null, { via: 'direct', url: (fn) => `${CFG.url}/rest/v1/rpc/${fn}` }].filter(Boolean);
   let route = Math.min(+(sess.get('route') || 0) || 0, ROUTES.length - 1);
   const track = (ev, p) => { try { window.NYS_TRACK && NYS_TRACK.capture(ev, p); } catch (e) {} };
   // Mirror nys.clean for comparing a recovered receipt. Leave draft text intact.
@@ -126,7 +129,7 @@
   async function rpcOnce(i, fn, body, ms) {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), ms);
     try {
-      const r = await fetch(ROUTES[i].url(fn), { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+      const r = await fetch(ROUTES[i].url(fn), { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(rehearsal ? {op:fn,args:body} : body), signal: ctrl.signal });
       // 404/405：这条路不存在（比如转发还没部署）；5xx：转发或上游出错。这几种换另一条路再试
       if ([404, 405, 408].includes(r.status) || r.status >= 500) return { retry: true };
       if (!r.ok) return { data: { error: 'network' } };
@@ -232,6 +235,7 @@
     draft: { get: () => { try { return JSON.parse(store.get('draft.' + skyId) || 'null'); } catch (e) { return null; } },
              set: (d) => store.set('draft.' + skyId, d ? JSON.stringify(d) : '') },
     tick(o) {
+      if (rehearsal) window.NYS_REHEARSAL?.render(app.mode, o.after, app.unlockAt-nowMs());
       const loading = app.mode === 'loading', failed = app.mode === 'error', landing = app.mode === 'landing' || loading || failed;
       // 记下“这台设备陪着数过倒数”：只有这样零点才演完整版
       if ((app.mode === 'owner' || app.mode === 'friend') && !o.after && !o.zero) app.sawCount = true;
@@ -375,6 +379,9 @@
     if (version !== readVersion || id !== skyId) return;
     if (app.data?.id === id && app.data.unlocked && r.unlocked === false) return;
     const t1 = Date.now();
+    if (rehearsal && r.error === 'closed') {
+      stopUnlockPoll(); skyId = null; location.replace('/'); return;
+    }
     if (r.error === 'not_found') { stopUnlockPoll(); sky.toast(t('notFound'), 3200); skyId = null; cleanUrl(); return landing(); }
     if (r.error) {
       // 第一次就没打开：别让按钮一直停在“正在打开”，换成“重新加载”
@@ -569,7 +576,7 @@
     const code = $('privateCode');
     if (backup && (app.mode !== 'owner' || !store.get('owner.' + skyId))) return;
     code.readOnly = backup;
-    code.value = backup ? 'NYS1.' + skyId + '.' + store.get('owner.' + skyId) : '';
+    code.value = backup ? backupPrefix + skyId + '.' + store.get('owner.' + skyId) : '';
     $('privateErr').hidden = true;
     const label = backup ? 'backupSky' : 'restoreSky';
     $('privateTitle').dataset.t = label;
@@ -699,6 +706,14 @@
     sayKey = ''; sky.relabel();
   }
   $('langBtn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; store.set('lang', lang); applyLang(); track('lang_switch', { to: lang }); });
+
+  if (rehearsal) window.NYS_REHEARSAL?.init(async mode => {
+    if (app.mode !== 'owner' || !skyId || app.data?.unlocked) return;
+    const result = await rpc('advance', {p_id:skyId, p_owner_key:store.get('owner.'+skyId), mode});
+    if (!result.ok) return sky.toast(t(result.error === 'closed' ? 'err_closed' : 'err_network'));
+    if (activeRead) await activeRead.promise;
+    await refresh();
+  });
 
   // ---------- 开始 ----------
   if (skyId) app.mode = 'loading';

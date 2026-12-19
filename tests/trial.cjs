@@ -14,7 +14,7 @@ for (const path of ['demo/index.html','demo/woodblock.html','demo/en/index.html'
  assert.equal(dest.pathname,'/sky.html');assert.equal(dest.searchParams.get('s'),'abcdefghjk');
  assert(!dest.searchParams.has('dev')&&!dest.searchParams.has('play'));
 }
-const route=new Function('location','history','qs','lang',src.slice(src.indexOf('  let skyId ='),src.indexOf('  let friendKey ='))+'return [skyId,skyUrl("abcdefghjk")];');
+const route=new Function('location','history','qs','lang','rehearsal',src.slice(src.indexOf('  let skyId ='),src.indexOf('  let friendKey ='))+'return [skyId,skyUrl("abcdefghjk")];');
 for (const q of ['?play=1&lang=zh','?s=ricky8sky','?s=abcdefghjk&play=1','?home=1','?dev=1']){
  let clean;
  const [id,url]=route({href:'https://newyearsky.com/'+q},{replaceState:(a,b,c)=>clean=c},new URLSearchParams(q),'zh');
@@ -23,3 +23,15 @@ for (const q of ['?play=1&lang=zh','?s=ricky8sky','?s=abcdefghjk&play=1','?home=
  assert(!/home=|play=|dev=|ricky8sky/.test(clean));
 }
 console.log('Production entries, invite routing and legacy links passed');
+
+const rehearsal=read('test.html');
+assert.match(rehearsal,/data-rehearsal="1"/);
+assert.doesNotMatch(page,/data-rehearsal|rehearsal\.js/);
+assert.doesNotMatch(rehearsal,/src="track\.js/);
+assert(rehearsal.indexOf('rehearsal.css')>rehearsal.indexOf('core.css'));
+const scripts=s=>[...s.matchAll(/<script defer src="([^"]+)/g)].map(m=>m[1]);
+assert.deepEqual(scripts(rehearsal).filter(s=>!s.startsWith('rehearsal.js')),scripts(page).filter(s=>!s.startsWith('track.js')));
+const [,invite]=route({href:'https://newyearsky.com/test.html'}, {replaceState(){}},new URLSearchParams(),'zh',true);
+assert.equal(invite,'https://newyearsky.com/test.html?s=abcdefghjk');
+assert.doesNotMatch(read('migrations/rehearsal.sql'),/\bnys\.(skies|fireworks|config)\b/i);
+console.log('Rehearsal entry isolation and shared scripts passed');

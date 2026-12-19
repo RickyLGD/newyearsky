@@ -57,7 +57,7 @@
     // Retain only the public identifier, never the owner's secret or test parameters.
     const id = new URL(url, location.href).searchParams.get('s');
     if (!/^[a-z0-9]{1,10}$/i.test(id || '')) throw Error('Missing public sky ID');
-    const link = new URL('sky.html', location.href);
+    const link = new URL(document.documentElement.dataset.rehearsal === '1' ? 'test.html' : 'sky.html', location.href);
     link.searchParams.set('s', id);
     const code = window.qrcode(0, 'M');
     code.addData(link.href);
@@ -99,6 +99,11 @@
     }
     rect(76,1459,369,369,paperColor);
     qr(c,url);
+    if(document.documentElement.dataset.rehearsal === '1'){
+      c.fillStyle=red; c.fillRect(0,0,1080,64);
+      c.fillStyle=paper; c.textAlign='center'; c.font='bold 32px sans-serif';
+      c.fillText('内测邀请 · 主人可以提前拆信',540,44);
+    }
     rect(456,1717,553,66,paperColor);
     line('三道选择题  ·  可匿名  ·  免打字',469,1751,33,510,ink);
     if(en){
@@ -108,6 +113,11 @@
       line('in my sky',540,1332,109,840,vermilion,heading,'center');
       rect(456,1467,556,318,paperColor);
       ['Scan to leave a wish','I’ll open it at midnight','Beijing time · January 1','Three picks · No typing'].forEach((s,i)=>line(s,469,1525+i*76,i?39:49,521,i===2?vermilion:ink));
+    }
+    if(document.documentElement.dataset.rehearsal === '1'){
+      rect(456,1558,554,147,paperColor);
+      line(en?'Host can open early':'主人可提前拆信',469,1597,38,510,ink);
+      line(en?'Test only · No private info':'仅供内测，请勿填写隐私',469,1667,33,510,vermilion);
     }
     return canvas;
   }
