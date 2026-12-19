@@ -10,7 +10,7 @@ let S = `<rect class="f-indigo" x="-60" y="-700" width="486" height="1470"/>`;
 for (let i = 0; i < 110; i++) { const x = rnd() * 366, y = rnd() * 610, l = 3 + rnd() * 10; S += `<path class="carve" d="M${x.toFixed(1)} ${y.toFixed(1)} l${l.toFixed(1)} ${(-l * 0.18).toFixed(1)}" opacity="${(0.18 + rnd() * 0.4).toFixed(2)}"/>`; }
 for (let i = 0; i < 18; i++) { const x = 20 + rnd() * 326, y = 20 + rnd() * 500, r = 2.5 + rnd() * 2.5, q = r * 0.3; S += `<path class="f-cream" d="M${x} ${y - r} L${x + q} ${y - q} L${x + r} ${y} L${x + q} ${y + q} L${x} ${y + r} L${x - q} ${y + q} L${x - r} ${y} L${x - q} ${y - q} Z"/>`; }
 // 月亮和祥云（排布不动；云可以点）
-S += `<g class="deco" transform="translate(0 50)"><circle class="f-cream k" cx="130" cy="122" r="32"/><path class="k thin" d="M110 134 q20 11 42 -3 M116 143 q14 7 28 -2 M112 112 q8 -8 18 -6"/>`;
+S += `<g class="deco" transform="translate(0 50)">`;
 const cloud = (x, y, s, id) => `<g class="tap" data-tap="cloud" data-id="${id}"><g transform="translate(${x} ${y}) scale(${s})"><path class="f-cream k" d="M0 0 c-13 0 -15 -17 -2 -19 c0 -15 21 -19 27 -6 c9 -11 28 -4 25 9 c13 0 15 16 0 16 Z"/><path class="k thin" d="M12 -8 c5 -7 14 -1 9 5 M30 -6 c5 -5 11 0 7 4"/><rect x="-18" y="-34" width="88" height="54" fill="transparent" class="hit"/></g></g>`;
 S += cloud(176, 172, 0.7, 'c1') + cloud(292, 262, 0.95, 'c2') + cloud(8, 396, 1.15, 'c3') + '</g>';
 // 远处的屋脊
@@ -30,6 +30,27 @@ for (let x = 8; x < 366; x += 24) S += `<circle class="ink" cx="${x}" cy="638" r
 S += `<path class="f-red k" d="M155 618 v-6 h56 v6 Z"/><path class="f-ochre k thin" d="M163 612 v-4 h40 v4 Z"/>`;
 
 document.getElementById('frame').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice">${dbl(S)}</svg>`;
+// Only the colour plate carries moonlight. Keep the gradients inside the
+// cloned scene so keepsake exports render the same crescent without CSS filters.
+document.querySelector('#frame .fills .deco').insertAdjacentHTML('afterbegin', `
+  <g class="moon" pointer-events="none">
+    <defs>
+      <radialGradient id="moon-halo">
+        <stop stop-color="#fff1af" stop-opacity=".44"/>
+        <stop offset=".4" stop-color="#ffdb8b" stop-opacity=".22"/>
+        <stop offset=".72" stop-color="#ffdfad" stop-opacity=".065"/>
+        <stop offset="1" stop-color="#ffeab5" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="moon-gold" x2="0" y2="1">
+        <stop stop-color="#fffceb" stop-opacity=".98"/>
+        <stop offset="1" stop-color="#ffda89" stop-opacity=".86"/>
+      </linearGradient>
+    </defs>
+    <circle cx="130" cy="122" r="77" fill="url(#moon-halo)"/>
+    <circle cx="130" cy="122" r="29" fill="#abbbe9" fill-opacity=".13"/>
+    <path d="M126 93.28 A29 29 0 1 0 158.72 126 A25 25 0 0 1 126 93.28Z"
+      fill="url(#moon-gold)" stroke="#fff5cf" stroke-opacity=".65" stroke-width=".8"/>
+  </g>`);
 document.getElementById('sprites').innerHTML = `<svg class="scene" viewBox="0 0 366 652" preserveAspectRatio="xMidYMax slice"><g id="tubes"></g><g transform="translate(303 625)"><g class="nian" data-pose="idle" role="button" tabindex="0" aria-label="年兽 Nian"><g class="n-bob"><image href="nian.webp" x="-56" y="-118" width="112" height="117.5"/><g class="p-ears"><path d="M-46 -112 l-7 -11 M-58 -98 l-12 -5 M46 -112 l7 -11 M58 -98 l12 -5" fill="none" stroke="#e8a93a" stroke-width="4" stroke-linecap="round"/></g></g></g></g></svg>`;
 
 SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪烁的星：见 motion.js

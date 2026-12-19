@@ -72,8 +72,22 @@
   const baseUrl = () => new URL('sky.html', location.href).href;
   const skyUrl = (id) => baseUrl() + '?s=' + id;
 
-  let friendKey = store.get('friend');
-  if (!friendKey || friendKey.length < 32) { friendKey = randHex(24); store.set('friend', friendKey); }
+  let friendKey = storedFriend() || validFriend(sess.get('friend')) || randHex(24);
+  function validFriend(key) {
+    return key && key.length >= 32 && key.length <= 128 ? key : null;
+  }
+  function storedFriend() {
+    // Do not count the in-memory draft fallback as a reload-safe identity.
+    try { return validFriend(localStorage.getItem(pre('friend'))); } catch { return null; }
+  }
+  function rememberFriend() {
+    const existing = storedFriend();
+    if (existing) return existing === friendKey;
+    if (store.set('friend', friendKey)) return true;
+    if (sess.get('friend') !== friendKey) sess.set('friend', friendKey);
+    return sess.get('friend') === friendKey;
+  }
+  rememberFriend();
 
   // ---------- 后台 ----------
   // 两条路：先走自己域名上的转发（国内连得上），转发不存在或不通就直连 Supabase。走通的那条记在本次会话里，下次直接用。
@@ -256,6 +270,7 @@
       const mb = document.getElementById('mainBtn'); mb.disabled=!!o.depositing; mb.classList.toggle('is-wait', o.depositing || loading || unsealing || (owner && !!o.busy)); mb.classList.toggle('is-hold', owner && !!o.armed);
     },
     async add(d) {
+      if (!rememberFriend()) return { error: 'friend_storage' };
       // The locked API exposes tube and shape. For generated messages, use independent
       // wrapping until the words are unlocked. Manual designs retain their own artwork.
       const answers=SkySigns.read(d.msg);
@@ -281,7 +296,8 @@
       store.set('answers.'+skyId,'');
       if (d.name) store.set('signer', d.name); // 以后自己开夜空时，昵称框先填上这个署名
       track('firework_sent', { sky_id: skyId, ...(answers.length ? {} : {tube:d.ink,shape:d.shape}), has_message: !!(d.msg && d.msg.trim()), signed: !!d.name, sky_count: r.count });
-      return { item: toItem(r.mine, true), count: r.count };
+      return { item: toItem(r.mine, true), count: r.count,
+        notice: storedFriend() === friendKey ? null : t('sentSessionOnly') };
     },
     // 记“已放”：先记在本机账本里（放过的筒永远是“已放”），再告诉服务器；失败了下次刷新时再补
     opened(it) {
@@ -336,7 +352,8 @@
   }
   async function applyRefresh(quiet, id, version) {
     if (!skyId) return;
-    const ownerKey = store.get('owner.' + skyId), firstLoad = app.mode === 'loading';
+    // A background read can be the first successful load after a network error.
+    const ownerKey = store.get('owner.' + skyId), firstLoad = app.mode === 'loading' || app.mode === 'error';
     const initial=pending?.id===skyId?pending:null;pending=null;
     const t0=initial?.time??Date.now();
     const r=await (initial?.promise??readSky(skyId,ownerKey));

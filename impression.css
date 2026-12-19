@@ -10,9 +10,7 @@
 html[lang] .stage.choosing .frame,html[lang] .stage.choosing .sprites{bottom:var(--base)}
 .stage.choosing :is(#mainBtn,#depot,#say,#cart,.cal,#slip){visibility:hidden;pointer-events:none}
 .stage.choosing .btn.hint,.stage.choosing #say,.stage.choosing .nian.talk{animation:none}
-.deco > circle{opacity:.58}
-.deco > path{opacity:.68}
-.stage.choosing .deco > :is(circle,path){translate:195px calc(var(--moon-slide,0px) - 14px);transform-origin:130px 122px;scale:.78}
+.stage.choosing .moon{transform-origin:130px 122px;transform:translate(195px,calc(var(--moon-slide,0px) - 14px)) scale(.78)}
 .stage.choosing [data-id=c1]{translate:119px calc(var(--moon-slide,0px) - 14px);transform-origin:130px 122px;scale:.78}
 .stage.choosing [data-id=c2]{translate:62px 12px}
 .stage.choosing [data-id=c3]{translate:-58px 22px}

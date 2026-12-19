@@ -49,6 +49,8 @@ window.NYS_STR = {
     anon: '匿名', dsTitleLeft: '还剩 <em>{left}</em> · 共 <em>{n}</em> 支',
     finaleTop: '二〇二七 · 元旦', finaleBig: '今年有<em>{n}</em>位朋友<br>为我放了烟花', finaleAnon: '还有 {n} 位悄悄的朋友', finaleMore: '等 {n} 位',
     // 错误
+    sentSessionOnly: '已送达，关窗后可能看不到，请勿重发。',
+    err_friend_storage: '无法确认发送身份，请开启浏览器存储并刷新后再试。',
     err_network: '网络不太好，再试一次', err_rate_limited: '操作太频繁了，过几分钟再试',
     err_blocked: '这句话里有不合适的内容，换个说法吧', err_too_long: '字数超了，祝福 60 字、署名 12 字以内',
     err_already_sent: '你已经放过一支啦，每人只能放一支', err_closed: '这片夜空已经不收烟花了', err_full: '这片夜空的仓库满了',
@@ -105,6 +107,8 @@ window.NYS_STR = {
     sendingSlow: 'Slow network, still sending…', err_network_kept: 'Network trouble. Your wish is saved; tap again.', chipFull: "Almost at the limit; can't add that wish.",
     anon: 'Anonymous', dsTitleLeft: '<em>{left}</em> left · <em>{n}</em> in all',
     finaleTop: "New Year's Day 2027", finaleBig: '<em>{n}</em> friends lit up<br>my sky this year', finaleBig_1: '<em>1</em> friend lit up<br>my sky this year', finaleAnon: '+ {n} secret friends', finaleAnon_1: '+ 1 secret friend', finaleMore: 'and {n} more',
+    sentSessionOnly: 'Sent! Closing this window may hide your firework. No need to resend.',
+    err_friend_storage: 'Cannot verify your identity. Enable browser storage and reload to send.',
     err_network: 'Network trouble. Please try again.', err_rate_limited: 'Too many tries. Please wait a few minutes.',
     err_blocked: 'Please rephrase that. Some words are not allowed.', err_too_long: 'Too long: wishes up to 60 characters, names up to 12.',
     err_already_sent: 'You already left one. One firework per person.', err_closed: 'This sky is no longer taking fireworks.', err_full: 'This sky is full.',

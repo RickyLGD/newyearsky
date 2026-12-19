@@ -356,7 +356,9 @@
     (function loop() { if (!st.after) tick(); const ms = T.target() - T.now(); setTimeout(loop, ms > 0 ? (ms % 1000) + 8 : 1000); })();
 
     function open() {
-      fws.length = 0; if (dirty) wakeFrame(); st.busy = false; st.onPad = null; st.armed = false; $('#nametag').hidden = true; if (T.depot) $('#depotSheet').hidden = true; $('#cardWrap').hidden = true; $('#sheetWrap').hidden = true;
+      fws.length = 0; if (dirty) wakeFrame(); st.busy = false; st.onPad = null; st.armed = false; $('#nametag').hidden = true; if (T.depot) $('#depotSheet').hidden = true; $('#cardWrap').hidden = true;
+      // A midnight refresh should not dismiss an in-progress letter.
+      if (st.view !== 'friend') $('#sheetWrap').hidden = true;
       stage.classList.toggle('is-after', st.after);
       st.items.forEach((it) => delete it.fresh);
       renderTubes(false); tick();
@@ -521,11 +523,12 @@
       $('#inks').innerHTML = T.inks.map((k, i) => T.inkIcon ? `<button class="ink-sw pic${i === pick.ink ? ' on' : ''}" data-i="${i}">${T.inkIcon(k, i)}<span>${k.name}</span></button>` : `<button class="ink-sw${i === pick.ink ? ' on' : ''}" data-i="${i}" style="--c:${k.css}" aria-label="${k.name}"></button>`).join('');
       $('#shapes').innerHTML = SHAPES.map((s) => `<button class="shape-sw${s === pick.shape ? ' on' : ''}" data-s="${s}">${T.shapeIcon ? T.shapeIcon(s) : ''}<span>${t('shape_' + s)}</span></button>`).join('');
       renderQuick(); countMsg();
+      if (sending) lockLetter(true);
       $('#sheetWrap').hidden = false;
     }
-    $('#inks').addEventListener('click', (e) => { const b = e.target.closest('.ink-sw'); if (!b) return; pick.ink = +b.dataset.i; buzz(8); saveDraft(); $('#inks').querySelectorAll('.ink-sw').forEach((x) => x.classList.toggle('on', x === b)); });
-    $('#shapes').addEventListener('click', (e) => { const b = e.target.closest('.shape-sw'); if (!b) return; pick.shape = b.dataset.s; buzz(8); saveDraft(); $('#shapes').querySelectorAll('.shape-sw').forEach((x) => x.classList.toggle('on', x === b)); });
-    $('#sheetWrap').addEventListener('click', (e) => { if (e.target.id === 'sheetWrap' || e.target.id === 'sheetClose') e.currentTarget.hidden = true; });
+    $('#inks').addEventListener('click', (e) => { const b = e.target.closest('.ink-sw'); if (sending || !b) return; pick.ink = +b.dataset.i; buzz(8); saveDraft(); $('#inks').querySelectorAll('.ink-sw').forEach((x) => x.classList.toggle('on', x === b)); });
+    $('#shapes').addEventListener('click', (e) => { const b = e.target.closest('.shape-sw'); if (sending || !b) return; pick.shape = b.dataset.s; buzz(8); saveDraft(); $('#shapes').querySelectorAll('.shape-sw').forEach((x) => x.classList.toggle('on', x === b)); });
+    $('#sheetWrap').addEventListener('click', (e) => { if (!sending && (e.target.id === 'sheetWrap' || e.target.id === 'sheetClose')) e.currentTarget.hidden = true; });
 
     function addItem(item) {
       st.items.push(item); const i = st.items.length - 1;
@@ -548,15 +551,23 @@
       fuse.classList.remove('burning'); fuse.style.setProperty('--p', 0); fuse.querySelector('span').textContent = t('putIn');
     }
     let sending = false;
+    function lockLetter(locked) {
+      const sheet = $('#sheetWrap');
+      sheet.setAttribute('aria-busy', String(locked));
+      sheet.querySelectorAll('button, textarea, input').forEach(control => {
+        control.disabled = locked;
+      });
+      fuse.querySelector('span').textContent = t(locked ? 'sending' : 'putIn');
+    }
     async function holdDone(ready,origin) {
       if (!holding) return; holdEnd();
       if (sending) return;
       const draft = ready || { name: $('#sign').value.trim(), msg: $('#msg').value.trim(), ink: pick.ink, shape: pick.shape };
       if (!ready) saveDraft();
-      sending = true; fuse.disabled = true; fuse.querySelector('span').textContent = t('sending');
+      sending = true; lockLetter(true);
       const slowT = setTimeout(() => (fuse.querySelector('span').textContent = t('sendingSlow')), 3000); // 网慢：3 秒后告诉他还在放，不是卡住了
       let res; try { res = await T.add(draft); } catch (e) { res = { error: 'network' }; }
-      clearTimeout(slowT); sending = false; fuse.disabled = false; fuse.querySelector('span').textContent = t('putIn');
+      clearTimeout(slowT); sending = false; lockLetter(false);
       if (!res || res.error) {
         const er = (res && res.error) || 'network';
         if (ready) return t(er === "network" ? "err_network_kept" : "err_"+er);
@@ -568,7 +579,14 @@
       const count = res.count != null ? res.count : st.count + 1; // 落地以后才算进“已有 N 位朋友”，飞的时候标题不跳
       const from = origin || (() => { const im = $('#inks .ink-sw.on img'); return im ? im.getBoundingClientRect() : null; })(); // 先记下面板里那支筒的位置
       $('#sheetWrap').hidden = true; $('#msg').value = ''; $('#sign').value = ''; countMsg(); stage.querySelectorAll('#quick button').forEach((x) => x.classList.remove('on'));
+      if (res.notice) toast(res.notice, 6000);
       // landing：筒还在飞，先不算“已经放了”（按钮、标题、“我的”都等落地以后再变）
+      // A background read may have received the same receipt before this POST returned.
+      if (res.item.id && st.items.some(it => it.id === res.item.id)) {
+        st.count = Math.max(st.count, count);
+        tick();
+        return;
+      }
       addItem(Object.assign({ mine: true, landing: 1 }, res.item));
       flyIn(from, st.items.length - 1, () => { setPose('cheer', 1800); }, () => { st.count = count; });
     }

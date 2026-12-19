@@ -5,9 +5,9 @@ const {webcrypto:crypto}=require('node:crypto');
 const source=file=>fs.readFileSync(__dirname+'/../'+file,'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const id='debugsky', noop=()=>{}, base='https://example.invalid/';
-function fixture(handler,params='',data=new Map()){
+function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
   const calls=[],views=[],controls={},timers=[],events=[];
-  let failWrite=false,api,redirect;
+  let failWrite=blocked,api,redirect,mounts=0;
   function el(name){
     const classes=new Set();
     return controls[name]??={hidden:true,value:'',dataset:{},style:{},insertAdjacentHTML:noop,
@@ -33,15 +33,54 @@ function fixture(handler,params='',data=new Map()){
       return {ok:status===200,status,json:async()=>r};
     }};
   env.window=env;
+  if(session)env.sessionStorage={getItem:k=>session.get(k)??null,setItem:(k,v)=>session.set(k,v)};
   vm.createContext(env);
   for(const file of ['i18n.js','impression.js','app.js'])vm.runInContext(source(file),env,{filename:file});
+  env.SkySigns.mount=()=>mounts++;
   el('ownerName').value='QA';
-  return {el,calls,views,data,events,api,create:()=>el('createBtn').onclick(),
+  return {el,calls,views,data,events,api,mounts:()=>mounts,create:()=>el('createBtn').onclick(),
     refresh:()=>document.visibilitychange(),block:v=>failWrite=v,redirect:()=>redirect};
 }
 const sky=(unlocked=false)=>({id,role:'owner',owner_name:'QA',items:[],count:0,unlocked,
   now:new Date().toISOString(),unlock_at:'2026-12-31T16:00:00Z'});
 const tests={
+  async quietRecovery(){
+    const f=fixture((r,n)=>n<=2?{status:503}:{...sky(),role:'friend'},'?s='+id);
+    await tick();assert.equal(f.views.length,0);
+    f.refresh();await tick();assert.equal(f.mounts(),1);
+    f.refresh();await tick();assert.equal(f.mounts(),1);
+    assert.equal(f.events.filter(([k])=>k==='sky_view').length,1);
+  },
+  async sessionFriend(){
+    const session=new Map(),data=new Map(),params='?s='+id;
+    const mine={id:'one',message:'QA',shape:'ju',tube:0,signer:''};
+    let sender;
+    const handler=({fn,body})=>{
+      if(fn==='nys_add_firework'){sender=body.p_friend_key;return {mine,count:1}}
+      return {...sky(),role:'friend',mine:sender===body.p_friend_key?mine:null};
+    };
+    const f=fixture(handler,params,data,{blocked:true,session});
+    await tick();assert.equal(f.mounts(),1);
+    const sent=await f.api.add({msg:'QA',name:'',shape:'ju',ink:0});
+    assert.equal(sent.item.id,'one');
+    assert.match(sent.notice,/已送达/);
+    assert.equal(session.get('nys.friend'),sender);
+    const reload=fixture(handler,params,data,{blocked:true,session});
+    await tick();assert.equal(reload.calls[0].body.p_friend_key,sender);
+    assert.equal(reload.mounts(),0);
+    fixture(handler,params,data,{session});
+    await tick();assert.equal(data.get('nys.friend'),sender);
+  },
+  async noFriendStorage(){
+    const f=fixture(()=>({...sky(),role:'friend'}),'?s='+id,new Map(),{blocked:true});
+    await tick();assert.equal(f.mounts(),1);
+    assert.equal((await f.api.add({msg:'QA'})).error,'friend_storage');
+    assert.equal(f.calls.length,1);
+    const key='a'.repeat(48);
+    const owner=fixture(()=>sky(), '?s='+id,new Map([['nys.owner.'+id,key]]),{blocked:true});
+    await tick();assert.equal(owner.calls[0].body.p_owner_key,key);
+    assert.equal(owner.views[0].view,'owner');
+  },
   async storage(){
     const f=fixture(()=>({id}));
     f.block(true);await f.create();
