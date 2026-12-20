@@ -477,7 +477,7 @@
       let lastPet=-Infinity,combo=0,hop;
       function pet(){
         const now=performance.now();
-        if(st.arming||st.busy||now-lastPet<155||!$('#cardWrap').hidden)return;
+        if(st.arming||st.busy||now-lastPet<32||!$('#cardWrap').hidden)return;
         combo=now-lastPet<1050?(combo+1)%3:0;
         lastPet=now;
         sound?.cue('nian',combo);

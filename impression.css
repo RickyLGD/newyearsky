@@ -214,6 +214,6 @@ html:lang(zh) .sg-choice{letter-spacing:.06em}
 .sg-choice.sg-picked .sg-label::before{content:'✓';position:absolute;right:100%;margin-right:3px;font:700 .85em/1.45 Georgia,serif}
 @media(prefers-reduced-motion:no-preference){
   .sg-choice:active .sg-label{translate:0 1px}
-  .sg-page-1 .sg-picked .sg-bloom{animation:sg-confirm .24s ease-out}
+  .sg-page-1 .sg-picked .sg-bloom{animation:sg-confirm .11s ease-out}
   @keyframes sg-confirm{0%{transform:scale(1)}45%{transform:scale(1.08)}100%{transform:scale(1)}}
 }

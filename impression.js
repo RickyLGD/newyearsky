@@ -208,7 +208,7 @@ window.SkySigns = (() => {
     el.id='signs';
     el.setAttribute('aria-labelledby','sgTitle');
     const answers=initial.slice();
-    let step=answers.length, busy=false, editing=false;
+    let step=answers.length, busy=false, editing=false, enableSend;
     const lang=()=>en()?'en':'zh';
     const words=()=>prompts[lang()];
 
@@ -337,6 +337,7 @@ window.SkySigns = (() => {
     }
     placeMoon();window.addEventListener('resize',placeMoon);
     function leave(){
+      clearTimeout(enableSend);
       stopShow();document.removeEventListener('visibilitychange',showMotion);
       littleMotion.removeEventListener?.('change',showMotion);
       window.removeEventListener('resize',placeMoon);
@@ -376,6 +377,13 @@ window.SkySigns = (() => {
         tab.setAttribute('aria-label',w.steps[k]+(picked?' · '+copy[lang()][k][answers[k]]:''));
         pages[k].hidden=k!==step;
       });
+      // A second tap on a bottom-row answer can land on Send after the transition.
+      if(done&&shown!==step&&focus){
+        const sendButton=$('#sgSend');
+        clearTimeout(enableSend);
+        sendButton.disabled=true;
+        enableSend=setTimeout(()=>{if(!busy)sendButton.disabled=false},260);
+      }
       if(shown!==step){shown=step;showMotion()}
       title.firstElementChild.textContent=slot(w.questions[step][0]);
       title.lastElementChild.textContent=slot(w.questions[step][1]);
@@ -446,7 +454,7 @@ window.SkySigns = (() => {
         choosing=true;el.dataset.picking='1';b.classList.add('sg-picked');
         // Preserve the flower's current size instead of shrinking it to zero on touch.
         if(k===1)stopShow();
-        setTimeout(advance,k===1?240:160);
+        setTimeout(advance,k===1?110:85);
         return;
       }
       if(b.id==='sgExit')leave();

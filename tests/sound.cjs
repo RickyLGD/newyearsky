@@ -103,5 +103,13 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  window.skyFoley=foley;loaded();late.cue('lantern');await tick();
  assert.deepEqual(starts[1],[ctx.currentTime,...foley.marks.paper]);
  assert.equal(rates.at(-1),.79);
+ for(const kind of ['lantern','lamp','nian','cloud']){
+   const before=kind==='lamp'?notes.length:starts.length;
+   for(let i=0;i<8;i++){
+     ctx.currentTime+=.06;
+     late.cue(kind);late.cue(kind);await tick();
+   }
+   assert.equal(kind==='lamp'?(notes.length-before)/2:starts.length-before,8,kind);
+ }
  console.log('Audio activation, single BGM, icon cues, mute and visibility passed');
 })();

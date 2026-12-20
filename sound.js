@@ -130,7 +130,9 @@ window.installSkySound=function(getGraph){
       last=t;generation++;
       playChoice();return;
     }
-    if((kind!=='lamp'&&!effects[kind])||t<uiQuietUntil||t-last<(kind==='lamp' ? .085:.145))return;
+    // Keep quick decorative taps distinct, even when alternating objects.
+    const gap=['lamp','lantern','cloud','nian'].includes(kind) ? .032 : .145;
+    if((kind!=='lamp'&&!effects[kind])||t<uiQuietUntil||t-last<gap)return;
     last=t;
     if(kind==='lamp'){generation++;ringLamp();return}
     const token=++generation,[sample,level,speed=1]=effects[kind];

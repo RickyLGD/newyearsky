@@ -70,16 +70,34 @@ SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪�
   });
   document.querySelector('#sprites svg').prepend(lights);
   const both = (id) => document.querySelectorAll(`#stage [data-id="${id}"]`);
-  const replay = (els, cls) => els.forEach((e) => { e.classList.remove(cls); void e.getBoundingClientRect(); e.classList.add(cls); });
+  const replay = (els, cls) => {
+    // Restart all print layers with a single layout read.
+    const repeat = els[0]?.classList.contains(cls);
+    els.forEach(e=>e.classList.remove('swing','swing-s',cls));
+    if(repeat)void els[0].getBoundingClientRect();
+    els.forEach(e=>e.classList.add(cls));
+  };
+  const echoes = new Map(), tapped = new Map();
   frame.addEventListener('click', (e) => {
     const t = e.target.closest && e.target.closest('[data-tap]'); if (!t) return;
     if (!document.getElementById('cardWrap').hidden) return; // 祝福卡开着时不抢戏
     const kind = t.dataset.tap, id = t.dataset.id;
     if (kind === 'cloud') { window.Sky.cue('cloud'); replay(both(id), 'boing'); Sky.buzz(10); }
     else if (kind === 'lamp') {
-      const n = +t.dataset.n; window.Sky.cue('lamp',n); replay(both(id), 'swing'); Sky.buzz(8);
+      const n = +t.dataset.n;
+      clearTimeout(echoes.get(n)); echoes.delete(n);
+      tapped.set(n,performance.now());
+      window.Sky.cue('lamp',n); replay(both(id), 'swing'); Sky.buzz(8);
       // 绳子连着：左右邻居晚一点、轻一点地跟着晃
-      [n - 1, n + 1].forEach((m, k) => { if (m < 0 || m > 5) return; setTimeout(() => replay(both('l' + m), 'swing-s'), 120 + k * 30); });
+      [n - 1, n + 1].forEach((m, k) => {
+        if (m < 0 || m > 5) return;
+        clearTimeout(echoes.get(m));
+        echoes.set(m,setTimeout(()=>{
+          echoes.delete(m);
+          if(tapped.has(m)&&performance.now()-tapped.get(m)<1300)return;
+          replay(both('l'+m),'swing-s');
+        },120+k*30));
+      });
     }
   });
 })();

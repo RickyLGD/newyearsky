@@ -40,7 +40,9 @@
 }
 
 /* 孔明灯可以点：灯身接住点按，灯火一亮、往上一蹿 */
-.lantern svg { pointer-events: auto; cursor: pointer; }
+/* Keep the original tap point active while the artwork jumps upwards. */
+.lantern::after { content:""; position:absolute; left:-20px; top:-23px; width:40px; height:43px; }
+.lantern::after, .lantern svg { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
 .lantern-sway.flare { animation: lanternSway var(--sway) ease-in-out infinite alternate, lanternFlare 1.1s cubic-bezier(.2, .7, .3, 1); }
 .lantern-sway.flare .lantern-glow { animation: lanternFlareGlow 1.1s ease-out; }
 @keyframes lanternFlare { 0% { translate: 0 0; scale: 1; } 25% { translate: 0 -14px; scale: 1.25; } 100% { translate: 0 0; scale: 1; } }
