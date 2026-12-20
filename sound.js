@@ -26,12 +26,19 @@ window.installSkySound=function(getGraph){
   const decode=(graph,data)=>new Promise((ok,fail)=>graph.decodeAudioData(data,ok,fail));
   function loadBank(graph){
     const unpack=data=>decode(graph,Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
-    if(!bank)bank=unpack(window.skyFoley.audio).catch(()=>{bank=null;return null});
+    if(!bank&&window.skyFoley)bank=unpack(window.skyFoley.audio).catch(()=>{bank=null;return null});
   }
   if(!blocked){
-    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-    try{if(Offline)loadBank(new Offline(1,1,24000))}catch{}
-    load();
+    // Effects may finish downloading after the first interaction.
+    const prepare=()=>{
+      const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+      try{if(ctx)loadBank(ctx);else if(Offline)loadBank(new Offline(1,1,24000))}catch{}
+    };
+    if(window.skyFoley)prepare();
+    else document.getElementById('sky-foley')?.addEventListener('load',prepare,{once:true});
+    // A gesture can still start fetching music immediately via score().
+    if(document.readyState==='complete')load();
+    else window.addEventListener('load',()=>{if(!blocked)load()},{once:true});
   }
   async function score(){
     if(music||playing||!enabled())return;
@@ -117,6 +124,7 @@ window.installSkySound=function(getGraph){
     if(!enabled()||!ctx)return;
     const t=ctx.currentTime;
     if(kind==='launch'){uiQuietUntil=t+3.7;generation++;return}
+    if(kind!=='lamp'&&!window.skyFoley)return;
     if(kind==='choice'){
       if(t-last<.095)return;
       last=t;generation++;

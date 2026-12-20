@@ -93,5 +93,15 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  events.click({isTrusted:true,target:{closest:s=>s.includes('.sg-choice')?first:null}});await tick();
  assert.equal(starts.length,2);assert.deepEqual(starts[0],[0]);
  assert(starts.some(x=>x[1]===1.14));
+ const foley=window.skyFoley;
+ delete window.skyFoley;
+ let loaded;
+ document.getElementById=id=>{assert.equal(id,'sky-foley');return {addEventListener(type,cb){assert.equal(type,'load');loaded=cb}}};
+ starts.length=0;
+ const late=install();click();late.cue('lantern');late.cue('choice');await tick();
+ assert.deepEqual(starts,[[0,1.14]]);
+ window.skyFoley=foley;loaded();late.cue('lantern');await tick();
+ assert.deepEqual(starts[1],[ctx.currentTime,...foley.marks.paper]);
+ assert.equal(rates.at(-1),.79);
  console.log('Audio activation, single BGM, icon cues, mute and visibility passed');
 })();
