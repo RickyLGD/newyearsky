@@ -94,7 +94,7 @@ window.installSkySound=function(getGraph){
   // The same tactile vocabulary is used on the three sets of illustrated cards.
   const effects={
     lantern:['paper',.24,.79],seal:['seal',.63],cloud:['cloud',.27],nian:['cloud',.68],
-    page:['paper',.24],send:['stamp',.34],tap:['wood',.23],wish:['burst',.34],
+    wish:['burst',.34],
   };
   function playChoice(){
     if(!choice){
@@ -108,7 +108,9 @@ window.installSkySound=function(getGraph){
     }
     const src=ctx.createBufferSource();
     src.buffer=choice;
-    src.connect(bus);
+    const gain=ctx.createGain();
+    gain.gain.value=.24;
+    src.connect(gain).connect(bus);
     src.start(0);
   }
   function cue(kind,i=0){
@@ -140,19 +142,17 @@ window.installSkySound=function(getGraph){
     });
   }
   document.addEventListener('click',e=>{
-    if(!e.isTrusted||blocked)return;
+    // Saving an image or following a link must never start or resume audio.
+    if(!e.isTrusted||blocked||e.target.closest('#sky-print,a'))return;
     active=true;
     if(!wake())return;
-    const b=e.target.closest('button:not(:disabled),.tube,.ink-sw,.shape-sw,[role="button"]');
-    if(!b||b.closest('#guide,#devBar,#signs[data-picking]'))return;
-    const i=Number(b.dataset.ans)||0;
-    if(b.matches('.nian'))return;
+    // Only explicit game objects have sounds. Navigation and new UI controls
+    // default to silent, including share, copy, back and close.
+    const b=e.target.closest('.dp,.tube,.ink-sw,.sg-choice,.shape-sw');
+    if(!b||b.disabled||b.closest('#guide,#devBar,#signs[data-picking]'))return;
     if(b.matches('.dp,.tube,.ink-sw'))cue('seal');
     else if(b.matches('.sg-choice'))cue('choice');
-    else if(b.matches('.shape-sw'))cue('wish',i);
-    else if(b.matches('#sgSend,#createBtn,#copyShare,#copyMini'))cue('send');
-    else if(b.matches('#mainBtn,#sgInvite,#sgEdit,#sgBack,#sgExit,[data-edit],#shareBtn,#cardClose,#sheetClose'))cue('page');
-    else cue('tap',i);
+    else if(b.matches('.shape-sw'))cue('wish',Number(b.dataset.ans)||0);
   },true);
   return {cue,enabled,block(v){blocked=forced||v;update()}};
 };

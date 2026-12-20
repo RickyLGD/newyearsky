@@ -27,15 +27,24 @@ const ctx={currentTime:0,
  suspend:async()=>ctx.state='suspended',resume:async()=>ctx.state='running'};
 const install=()=>window.installSkySound(()=>{graphs++;return {ctx,bus:{gain}}});
 const tick=()=>new Promise(r=>setImmediate(r));
+const press=(selector)=>{
+  const b={dataset:{},matches:s=>s.split(',').includes(selector),closest:()=>null};
+  events.click({isTrusted:true,target:{closest:s=>b.matches(s)?b:null}});
+};
 const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}});
 (async()=>{
  const a=install();click(false);a.cue('lamp',1);await tick();assert.equal(graphs,0);
+ press('a');press('#sky-print');await tick();assert.equal(graphs,0);
  click();await tick();assert.deepEqual(starts,[[0,1.14]]);
+ for(const selector of ['button:not(:disabled)','#mainBtn','#sgInvite','#sgBack','#copyMini','#sgSend','#cardClose','#sgReport','#sky-print','a']){
+   ctx.currentTime+=.3;press(selector);await tick();
+   assert.equal(starts.length,1,selector);assert.equal(notes.length,0,selector);
+ }
  click();await tick();assert.equal(starts.length,1);
  for(const page of [0,1,2])for(let i=0;i<6;i++){
    const b={dataset:{ans:String(i)},matches:s=>s==='.sg-choice',closest:s=>s==='.sg-page-'+page?{}:null};
    ctx.currentTime+=.16;const n=starts.length;
-   const pick=()=>events.click({isTrusted:true,target:{closest:()=>b}});
+   const pick=()=>events.click({isTrusted:true,target:{closest:s=>s.includes('.sg-choice')?b:null}});
    pick();pick();await tick();
    assert.equal(starts.length,n+1);assert.deepEqual(starts[n],[0]);
  }
@@ -54,14 +63,14 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
      assert.deepEqual(ramps.slice(-4),[[.06,t+.006],[.0005,t+.5],[.025,t+.01+.006],[.0005,t+.01+.35]]);
    }
  }finally{Math.random=random}
- for(const k of ['cloud','nian','lantern','wish','seal','send','tap','page']){
+ for(const k of ['cloud','nian','lantern','wish','seal']){
    ctx.currentTime+=1;const n=starts.length;a.cue(k,2);a.cue(k,2);await tick();assert.equal(starts.length,n+1);
  }
  for(const [i,rate] of [.84,1,1.26].entries()){
    ctx.currentTime+=.3;
    const n=starts.length;
    const cub={dataset:{},matches:s=>s==='.nian',closest:()=>null};
-   events.click({isTrusted:true,target:{closest:()=>cub}});
+   events.click({isTrusted:true,target:{closest:s=>s.includes('.nian')?cub:null}});
    a.cue('nian',i);await tick();
    assert.equal(starts.length,n+1);assert.equal(rates[n],rate);
    assert.deepEqual(starts[n],[ctx.currentTime,...window.skyFoley.marks.cloud]);
@@ -81,7 +90,7 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  window.OfflineAudioContext=class {decodeAudioData(data,ok){ok({})}};
  install();await tick();assert.equal(starts.length,0);
  const first={dataset:{ans:'0'},matches:s=>s==='.sg-choice',closest:()=>null};
- events.click({isTrusted:true,target:{closest:()=>first}});await tick();
+ events.click({isTrusted:true,target:{closest:s=>s.includes('.sg-choice')?first:null}});await tick();
  assert.equal(starts.length,2);assert.deepEqual(starts[0],[0]);
  assert(starts.some(x=>x[1]===1.14));
  console.log('Audio activation, single BGM, icon cues, mute and visibility passed');
