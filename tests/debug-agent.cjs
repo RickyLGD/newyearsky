@@ -6,6 +6,7 @@ const source=file=>fs.readFileSync(__dirname+'/../'+file,'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const id='debugsky', noop=()=>{}, base='https://example.invalid/';
 function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
+  let lastTimeout;
   const calls=[],views=[],controls={},timers=[],events=[],listeners={},polls=new Map();
   let failWrite=blocked,api,redirect,mounts=0;
   function el(name){
@@ -24,7 +25,7 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
     navigator:{language:'zh',userAgent:'MicroMessenger'},history:{replaceState:noop},URL,URLSearchParams,
     AbortController,addEventListener:(t,f)=>listeners[t]=f,
     setTimeout(f,ms){
-      if(f.name!=='pollUnlock')return setTimeout(f,ms);
+      if(f.name!=='pollUnlock'){lastTimeout=ms;return setTimeout(f,ms)}
       const token=Symbol();polls.set(token,f);return token;
     },
     clearTimeout(token){if(!polls.delete(token))clearTimeout(token)},
@@ -32,7 +33,7 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
     NYS_TRACK:{set:noop,capture:(type,props)=>events.push([type,props])},
     startSky(t){api=t;return {load:v=>views.push(v),tick:noop,relabel:noop,toast:noop}},
     async fetch(url,opt){
-      const request={url,fn:url.split('/').pop(),body:JSON.parse(opt.body)};
+      const request={url,timeout:lastTimeout,fn:url.split('/').pop(),body:JSON.parse(opt.body)};
       calls.push(request);
       const r=await handler(request,calls.length);
       const status=r.status||200;
@@ -52,6 +53,38 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
 const sky=(unlocked=false)=>({id,role:'owner',owner_name:'QA',items:[],count:0,unlocked,
   now:new Date().toISOString(),unlock_at:'2026-12-31T16:00:00Z'});
 const tests={
+  async weakNetworkReceipt(){
+    const mine={id:'slow',message:'QA',signer:'',tube:0,shape:'ju'};
+    let saved=false;
+    const f=fixture(({fn,url,timeout})=>{
+      if(url.startsWith('https://direct'))return {status:503};
+      if(fn==='nys_add_firework'){
+        saved=true;
+        return {status:503}; // Lost response after commit
+      }
+      if(saved && timeout<3000)return {status:503};
+      return {...sky(),role:'friend',mine:saved?mine:null,count:saved?1:0};
+    },'?s='+id);
+    await tick();
+    const sent=await f.api.add({msg:'QA',name:'',ink:0,shape:'ju'});
+    assert.equal(sent.item.id,'slow');
+    assert.equal(f.calls[1].timeout,3500);
+    assert(f.calls[2].timeout<=7000);
+    assert.equal(f.calls[3].timeout,3500);
+  },
+  async dismissCreation(){
+    let finish;
+    const f=fixture(({fn},n)=>n===1?new Promise(r=>finish=r):fn==='nys_get_sky'?sky():{id});
+    const pending=f.create();
+    f.el('createWrap').onclick({target:{id:'createWrap'}});
+    finish({id});await pending;
+    assert.equal(f.views.length,1);
+    assert.equal(f.data.has('nys.mine'),false);
+    assert.equal(f.el('shareWrap').hidden,true);
+    await f.create();
+    assert.equal(f.calls[0].body.p_key,f.calls[1].body.p_key);
+    assert.equal(f.data.get('nys.mine'),id);
+  },
   async onlineRecovery(){
     const f=fixture((r,n)=>n<=2?{status:503}:{...sky(),role:'friend'},'?s='+id);
     await tick();assert.equal(f.calls.length,2);

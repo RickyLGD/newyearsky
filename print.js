@@ -5,28 +5,30 @@
   const family=getComputedStyle(document.documentElement).getPropertyValue('--song').trim()||'serif';
   const heading=getComputedStyle(document.documentElement).getPropertyValue('--han').trim()||family;
   // Same type stacks, ink plates, mountains, windows and lanterns as the live scene.
-  let plate,qrLoader;
-  function loadImage(src){
+  // A timed-out resource may still be in flight when the user retries.
+  let retryId=0;
+  function loadImage(src,cleanups){
     // Some embedded browsers can paint a loaded image but have no decode().
     return new Promise((resolve,reject)=>{
       const img=new Image();
       img.decoding='async';
       img.onload=()=>resolve(img);
       img.onerror=()=>reject(Error('Image unavailable'));
+      cleanups.push(()=>{img.onload=img.onerror=null;});
       img.src=src;
     });
   }
-  function loadQR(){
+  function loadQR(cleanups,suffix){
     if(window.qrcode)return;
-    if(!qrLoader)qrLoader=new Promise((ok,fail)=>{
+    return new Promise((ok,fail)=>{
       const script=document.createElement('script');
-      script.onload=ok;script.onerror=()=>{qrLoader=null;fail(Error('QR'));};
-      script.src='qr.js';document.head.append(script);
+      cleanups.push(()=>{script.onload=script.onerror=null;script.remove();});
+      script.onerror=()=>fail(Error('QR'));
+      script.onload=()=>window.qrcode?ok():script.onerror();
+      script.src='qr.js'+suffix;document.head.append(script);
     });
-    return qrLoader;
   }
-  function woodblock(){
-    if(plate)return plate;
+  function woodblock(cleanups){
     const sky=document.querySelector('#frame svg.scene').cloneNode(true);
     sky.removeAttribute('class');
     sky.setAttribute('width',1016);sky.setAttribute('height',1048);
@@ -50,8 +52,7 @@
       .fills .carve{stroke:${paper};stroke-width:1.5;stroke-linecap:round}.lines .k{stroke:${ink};stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
       .lines .k.thin{stroke-width:1.5}.lines .ink{fill:${ink}}`;
     sky.append(defs,css,group);
-    plate=loadImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(sky))).catch(e=>{plate=null;throw e;});
-    return plate;
+    return loadImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(sky)),cleanups);
   }
   function qr(c, url) {
     // Retain only the public identifier, never the owner's secret or test parameters.
@@ -188,7 +189,7 @@
     const hint=document.createElement('div');
     hint.textContent=txt('年画套印中…','Printing…');
     hint.setAttribute('aria-live','polite');
-    const img=new Image();
+    let img=new Image();
     img.style.cssText='height:auto;width:min(100%,53vh,460px);user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default;pointer-events:auto';
     if(!report)img.style.width='min(100%,45vh,420px)';
     img.alt=report?txt('跨年纪念','Keepsake'):txt('跨年邀请','Invitation');
@@ -204,59 +205,99 @@
     save.download=report?'sky-2027.png':'invite-2027.png';
     const log=(event)=>window.NYS_TRACK?.capture((report?'finale_poster_':'invite_poster_')+event);
     save.onclick=()=>log('download_click');
-    let blobURL,revision=0;
-    function cleanup(){
+    const retry=document.createElement('button');
+    retry.style.cssText=save.style.cssText;
+    retry.textContent=txt('重新生成','Retry');
+    retry.hidden=save.hidden=true;
+    let active,images,blobURL,viewed=false;
+    function discardPreview(){
+      img.remove();
+      save.hidden=true;
+      save.removeAttribute('href');
       if(blobURL)URL.revokeObjectURL(blobURL);
+      blobURL=null;
+    }
+    function cleanup(){
+      active?.cancel();
+      discardPreview();
       dlg.remove();
     }
-    close.onclick=()=>dlg.open && dlg.close ? dlg.close() : cleanup();
+    close.onclick=()=>{
+      if(dlg.open && dlg.close)dlg.close();
+      cleanup();
+    };
     dlg.onclose=cleanup;
-    row.append(close); body.append(hint,row); dlg.append(body); document.body.append(dlg);
+    row.append(close,retry,save); body.append(hint,row); dlg.append(body); document.body.append(dlg);
     if(dlg.showModal) dlg.showModal(); else dlg.style.display='block';
-    try {
-      const motif=data.results?.blooms?.[0]||'yuan';
-      const images=!report?await Promise.all([loadImage('invite.webp'),loadQR()]):await Promise.all([woodblock(),loadImage(`fw/${motif}.png`),loadImage('nian.webp')]);
-      if(!dlg.isConnected) return;
-      const showTraits=document.createElement('input');
-      showTraits.type='checkbox';
-      showTraits.checked=report && data.results.groups.reduce((n,g)=>n+g.n,0)>=3;
-      const toggle=document.createElement('input');
-      toggle.type='checkbox';
-      toggle.style.cssText='accent-color:#d8402b;width:18px;height:18px;vertical-align:middle';
-      const update=()=>{
-        const output=report&&!showTraits.checked?{...data,results:{...data.results,groups:[]}}:data;
-        const id=++revision;
-        save.hidden=true;
-        paint(output,en,images,toggle.checked).toBlob(blob=>{
-          if(id!==revision||!dlg.isConnected)return;
-          if(!blob){hint.hidden=false;hint.textContent=txt('请返回重试','Please retry');return;}
-          if(blobURL)URL.revokeObjectURL(blobURL);
-          else log('view');
-          img.src=save.href=blobURL=URL.createObjectURL(blob);
-          save.hidden=false;
-          hint.hidden=!/MicroMessenger|XiaoHongShu|RedNote/i.test(navigator.userAgent);
-          hint.textContent=txt('下载没反应？试试长按图片保存','If download fails, touch and hold the image to save it.');
-        },'image/png');
-      };
-      if(document.fonts?.ready)await document.fonts.ready;
-      if(!dlg.isConnected)return;
-      update(); body.prepend(img);
-      if(report) {
+    const showTraits=document.createElement('input'),toggle=document.createElement('input');
+    if(report){
+      showTraits.checked=data.results.groups.reduce((n,g)=>n+g.n,0)>=3;
+      const option=(input,caption)=>{
         const label=document.createElement('label');
-        label.append(toggle,txt(' 在图上显示数量',' Show counts'));
+        input.type='checkbox';
+        input.style.cssText='accent-color:#d8402b;width:18px;height:18px;vertical-align:middle';
+        input.onchange=update;
+        label.append(input,caption);
         body.insertBefore(label,row);
-        toggle.onchange=update;
-        if(data.results.groups.length){
-          const traits=document.createElement('label');
-          showTraits.style.cssText=toggle.style.cssText;
-          traits.append(showTraits,txt(' 显示印象词（最多三个）',' Include up to three traits'));
-          body.insertBefore(traits,row);
-          showTraits.onchange=update;
-        }
-      }
-      row.append(save);
-    } catch {
-      hint.hidden=false;hint.textContent=txt('年画生成失败，请返回重试','Could not print. Go back and retry.');
+      };
+      option(toggle,txt(' 在图上显示数量',' Show counts'));
+      if(data.results.groups.length)option(showTraits,txt(' 显示印象词（最多三个）',' Include up to three traits'));
     }
+
+    // One deadline covers assets, fonts, PNG encoding and decoding the preview.
+    // Cache only completed assets within this dialog, never a stalled promise.
+    async function update(){
+      active?.cancel();
+      discardPreview();
+      retry.hidden=true;
+      hint.hidden=false;
+      hint.textContent=txt('年画套印中…','Printing…');
+      const cleanups=[];
+      let cancel;
+      const stopped=new Promise((_,reject)=>{cancel=()=>reject(Error('Cancelled'));});
+      const task=active={cancel};
+      const timer=setTimeout(cancel,8000);
+      const current=()=>active===task && dlg.isConnected && (!dlg.showModal||dlg.open);
+      try {
+        const motif=data.results?.blooms?.[0]||'yuan';
+        const suffix=retryId?'?retry='+retryId:'';
+        const assets=images || (report
+          ? [woodblock(cleanups),loadImage(`fw/${motif}.png`+suffix,cleanups),loadImage('nian.webp'+suffix,cleanups)]
+          : [loadImage('invite.webp'+suffix,cleanups),loadQR(cleanups,suffix)]);
+        const [loaded]=await Promise.race([Promise.all([Promise.all(assets),document.fonts?.ready]),stopped]);
+        if(!current())return;
+        images=loaded;
+        const output=report&&!showTraits.checked?{...data,results:{...data.results,groups:[]}}:data;
+        const canvas=paint(output,en,images,toggle.checked);
+        const blob=await Promise.race([new Promise(resolve=>canvas.toBlob(resolve,'image/png')),stopped]);
+        if(!current())return;
+        if(!blob)throw Error('PNG');
+        blobURL=URL.createObjectURL(blob);
+        const preview=await Promise.race([loadImage(blobURL,cleanups),stopped]);
+        if(!current())return;
+        preview.style.cssText=img.style.cssText;
+        preview.alt=img.alt;
+        img=preview;
+        body.prepend(img);
+        save.href=blobURL;
+        save.hidden=false;
+        hint.hidden=!/MicroMessenger|XiaoHongShu|RedNote/i.test(navigator.userAgent);
+        hint.textContent=txt('下载没反应？试试长按图片保存','If download fails, touch and hold the image to save it.');
+        if(!viewed){viewed=true;log('view');}
+      } catch {
+        if(!current())return;
+        discardPreview();
+        images=null;
+        retryId++;
+        retry.hidden=false;
+        hint.textContent=txt('年画生成失败，请重新生成','Could not print. Please retry.');
+      } finally {
+        clearTimeout(timer);
+        for(const dispose of cleanups)dispose();
+        if(active===task)active=null;
+      }
+    }
+    retry.onclick=update;
+    return update();
   };
 })();

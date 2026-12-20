@@ -331,7 +331,7 @@
         if (!f.started) { f.started = true; whoosh(f.dur / 1000); const g = tubesEl.querySelector(`.tube[data-i="${T.depot ? f.i : f.i % MAX}"]`); if (g) { g.classList.add('fired'); setTimeout(() => g.classList.add('spent'), 500); } if (T.depot) { const d = $(`#depotRow .dp[data-i="${f.i}"]`); if (d) { d.classList.remove('out'); d.classList.add('done'); } } }
         const q = Math.min(p, 1), [rx, ry] = f.at(q);
         T.rocket(ctx, f, q, rx, ry, f.at);
-        if (p >= 1) { f.burst = f.born + f.dur; if (f.auto) setTimeout(() => { if (fws.includes(f)) openCard(f.i); }, 2300); boom(); buzz(25); shake(); }
+        if (p >= 1) { f.burst = f.born + f.dur; if (f.auto) scheduleCard(f,2300); boom(); buzz(25); shake(); }
       }
       // When the letter covers a settled bloom, keep its last frame.
       // closeCard wakes the canvas for the exit fade.
@@ -409,7 +409,16 @@
     }
 
     // ---------- 点天上的烟花看祝福 ----------
+    function scheduleCard(f,delay) {
+      clearTimeout(f.cardTimer);
+      f.cardTimer=setTimeout(()=>{
+        if (!f.out && fws.includes(f) && $('#cardWrap').hidden) openCard(f.i);
+      },delay);
+    }
     function openCard(i) {
+      const flight=fws.find(f=>f.i===i);
+      if (flight?.out || !st.items[i]) return;
+      if (flight) clearTimeout(flight.cardTimer);
       const it = st.items[i], can = st.view === 'owner' || it.mine;
       $('#cardBody').innerHTML = T.card(it, can, T.inks[it.ink]);
       // 刚放完的这支是“收下祝福”；重看已放的、朋友看自己写的，只是“收起”
@@ -448,7 +457,7 @@
         const next = st.items.findIndex((x) => !x.opened);
         if (next >= 0) return fire(next);              // 下一支自动上发射台，主人只剩“按住”这一步
         renderTubes(); tick();
-        if (st.items.length) setTimeout(openFinale, 450); // 全放完：收尾卡
+        if (st.items.length) setTimeout(()=>{ if ($('#cardWrap').hidden && !st.armed && !st.busy && st.items.every(it=>it.opened)) openFinale(); }, 450); // 全放完：收尾卡
       }, 650);
     }
     $('#cardClose').addEventListener('click', closeCard);
@@ -466,7 +475,7 @@
       const tg = st.after && e.target.closest && e.target.closest('.tube');
       if (tg) { const i = +tg.dataset.i, f = fws.find((x) => x.i === i);
         if (!f) return fire(i);
-        if (f.burst) { f.flash = performance.now(); tg.classList.remove('fired'); void tg.getBoundingClientRect(); tg.classList.add('fired'); return void setTimeout(() => openCard(i), 380); }
+        if (f.burst && !f.out) { f.flash = performance.now(); tg.classList.remove('fired'); void tg.getBoundingClientRect(); tg.classList.add('fired'); return scheduleCard(f,380); }
         return; }
     });
 
@@ -627,23 +636,35 @@
     }
     // 主人：筒上了发射台以后，按住底部按钮点燃引信，烧完才升空
     const ARM = 1000, mb = $('#mainBtn'); let arming = false, armRaf, armT, armBuzz, armT0;
-    function armEnd() { if (!arming) return; arming = false; st.arming = false; const ok = performance.now() - armT0 >= ARM - 30; if (T.fuse) T.fuse(ok ? 1 : 0); if (!ok) { toast(t('holdLonger')); setPose('ears', 700); } else tick(); cancelAnimationFrame(armRaf); clearTimeout(armT); clearInterval(armBuzz); fizz(false); mb.classList.remove('burning'); mb.style.setProperty('--p', 0); stage.classList.remove('arming', 'arming-late'); stage.style.setProperty('--fp', 0); }
+    function armEnd(e) {
+      if (!arming) return;
+      const released=e?.type==='pointerup'||e?.type==='keyup';
+      const ok=!e || (released && performance.now()-armT0>=ARM);
+      arming=false; st.arming=false;
+      cancelAnimationFrame(armRaf); clearTimeout(armT); clearInterval(armBuzz); fizz(false);
+      mb.classList.remove('burning'); mb.style.setProperty('--p',0);
+      stage.classList.remove('arming','arming-late'); stage.style.setProperty('--fp',0);
+      if(T.fuse)T.fuse(ok?1:0);
+      if(ok){buzz([40,30,60]);ignite();}
+      else {tick();toast(t('holdLonger'));setPose('ears',700);}
+    }
     function armStart(e) {
       if (!(T.depot && st.armed) || arming) return; e.preventDefault(); audio();
       arming = true; st.arming = true; armT0 = performance.now(); tick(); mb.classList.add('burning'); stage.classList.add('arming'); fizz(true); armBuzz = setInterval(() => buzz(12), 150);
       // 引信在筒上烧：火星越按越大，最后 40% 筒本身微微抖；按钮里的进度条留着作辅助
       const step = (now) => { const p = clamp((now - armT0) / ARM); mb.style.setProperty('--p', p); stage.style.setProperty('--fp', p.toFixed(3)); if (T.fuse) T.fuse(p); stage.classList.toggle('arming-late', p > 0.6); if (arming) armRaf = requestAnimationFrame(step); };
       armRaf = requestAnimationFrame(step);
-      armT = setTimeout(() => { if (!arming) return; armT0 = -1e9; armEnd(); buzz([40, 30, 60]); ignite(); }, ARM);
+      armT = setTimeout(armEnd, ARM);
     }
     mb.addEventListener('pointerdown', armStart);
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => mb.addEventListener(ev, armEnd));
+    document.addEventListener('visibilitychange',e=>{if(document.hidden){heldKey='';armEnd(e);}});
     mb.addEventListener('contextmenu', (e) => e.preventDefault());
     // 键盘：按住回车或空格等于按住按钮
     let heldKey = '';
     mb.addEventListener('keydown', (e) => { if ((e.key !== 'Enter' && e.key !== ' ') || !st.armed) return; e.preventDefault(); if (e.repeat || heldKey) return; heldKey = e.key; armStart(e); });
-    mb.addEventListener('keyup', (e) => { if (e.key !== heldKey) return; e.preventDefault(); heldKey = ''; armEnd(); });
-    mb.addEventListener('blur', () => { heldKey = ''; armEnd(); });
+    mb.addEventListener('keyup', (e) => { if (e.key !== heldKey) return; e.preventDefault(); heldKey = ''; armEnd(e); });
+    mb.addEventListener('blur', (e) => { heldKey = ''; armEnd(e); });
 
     let toastT;
     // 提示：年兽看得见时由年兽说（T.speak）；被面板/卡片挡住时才出一张纸条

@@ -45,7 +45,7 @@ window.NYS_STR = {
     restoreSky: '找回我的夜空', backupSky: '查看私人找回码', privateLabel: '私人找回码',
     privateNote: '拿到找回码就能打开你的夜空。请私下保存，别发给朋友。',
     badBackup: '找回码不正确，请核对后再试', storageFail: '无法保存夜空，请检查浏览器存储空间和权限后再试。',
-    sendingSlow: '网有点慢，还在放…', err_network_kept: '网络不太好，你写的话还在，再点一次', chipFull: '字数快满了，常用祝福接不上了',
+    sendingSlow: '网有点慢，还在放…', err_network_kept: '暂时无法确认送达，内容已保留，请重试', chipFull: '字数快满了，常用祝福接不上了',
     anon: '匿名', dsTitleLeft: '还剩 <em>{left}</em> · 共 <em>{n}</em> 支',
     finaleTop: '二〇二七 · 元旦', finaleBig: '今年有<em>{n}</em>位朋友<br>为我放了烟花', finaleAnon: '还有 {n} 位悄悄的朋友', finaleMore: '等 {n} 位',
     // 错误
@@ -104,7 +104,7 @@ window.NYS_STR = {
     restoreSky: 'Restore my sky', backupSky: 'View private recovery code', privateLabel: 'Private recovery code',
     privateNote: 'Anyone with this code can open your sky. Keep it private.',
     badBackup: 'Check your recovery code and try again.', storageFail: 'Cannot save your sky. Check browser storage and permissions, then retry.',
-    sendingSlow: 'Slow network, still sending…', err_network_kept: 'Network trouble. Your wish is saved; tap again.', chipFull: "Almost at the limit; can't add that wish.",
+    sendingSlow: 'Slow network, still sending…', err_network_kept: 'Delivery unconfirmed. Your draft is saved. Try again.', chipFull: "Almost at the limit; can't add that wish.",
     anon: 'Anonymous', dsTitleLeft: '<em>{left}</em> left · <em>{n}</em> in all',
     finaleTop: "New Year's Day 2027", finaleBig: '<em>{n}</em> friends lit up<br>my sky this year', finaleBig_1: '<em>1</em> friend lit up<br>my sky this year', finaleAnon: '+ {n} secret friends', finaleAnon_1: '+ 1 secret friend', finaleMore: 'and {n} more',
     sentSessionOnly: 'Sent! Closing this window may hide your firework. No need to resend.',

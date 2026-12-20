@@ -1,8 +1,9 @@
 // A single graph for StockMusic, recorded gestures and the fireworks.
 window.installSkySound=function(getGraph){
   const forced=new URLSearchParams(location.search).has('mute');
-  let active=false, blocked=forced, ctx,bus,bed,music,track,bank,choice;
-  let uiQuietUntil=0,last=-1,generation=0,playing=false;
+  let active=false, blocked=forced, ctx,bus,bed,music,track;
+  const clips=new Map();
+  let uiQuietUntil=0,last=-1,playing=false;
   const enabled=()=>active&&!blocked&&!document.hidden;
   function volume(){
     if(!bed)return;
@@ -24,18 +25,7 @@ window.installSkySound=function(getGraph){
     return track=job;
   }
   const decode=(graph,data)=>new Promise((ok,fail)=>graph.decodeAudioData(data,ok,fail));
-  function loadBank(graph){
-    const unpack=data=>decode(graph,Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
-    if(!bank&&window.skyFoley)bank=unpack(window.skyFoley.audio).catch(()=>{bank=null;return null});
-  }
   if(!blocked){
-    // Effects may finish downloading after the first interaction.
-    const prepare=()=>{
-      const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
-      try{if(ctx)loadBank(ctx);else if(Offline)loadBank(new Offline(1,1,24000))}catch{}
-    };
-    if(window.skyFoley)prepare();
-    else document.getElementById('sky-foley')?.addEventListener('load',prepare,{once:true});
     // A gesture can still start fetching music immediately via score().
     if(document.readyState==='complete')load();
     else window.addEventListener('load',()=>{if(!blocked)load()},{once:true});
@@ -61,7 +51,6 @@ window.installSkySound=function(getGraph){
         ctx=graph.ctx;bus=graph.bus;bed=ctx.createGain();bed.gain.value=0;bed.connect(bus);
       }
       if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
-      if(!bank)loadBank(ctx);
       score();return true;
     }catch{return false}
   }
@@ -70,7 +59,7 @@ window.installSkySound=function(getGraph){
     if(!ctx)return;
     volume();
     bus.gain.setTargetAtTime(enabled() ? .45:0,ctx.currentTime,.009);
-    if(!enabled()){generation++;ctx.suspend().catch(()=>{})}
+    if(!enabled()){ctx.suspend().catch(()=>{})}
   }
   document.addEventListener('visibilitychange',update);
   document.addEventListener('keydown',e=>{
@@ -103,53 +92,43 @@ window.installSkySound=function(getGraph){
     lantern:['paper',.24,.79],seal:['seal',.63],cloud:['cloud',.27],nian:['cloud',.68],
     wish:['burst',.34],
   };
-  function playChoice(){
-    if(!choice){
-      const bytes=atob(window.skyFoley.choice);
-      choice=ctx.createBuffer(1,bytes.length/2,24000);
-      const data=choice.getChannelData(0);
-      for(let i=0;i<data.length;i++){
-        const v=bytes.charCodeAt(i*2)|(bytes.charCodeAt(i*2+1)<<8);
-        data[i]=(v>=32768?v-65536:v)/32768;
-      }
+  // Decode only the tapped clip, synchronously, once. The original recording
+  // and pitch are available even when the larger secondary effects are delayed.
+  function sampleBuffer(sample){
+    if(clips.has(sample))return clips.get(sample);
+    const encoded=window.skyTaps?.[sample]||window.skyEffects?.[sample];
+    if(!encoded)return null;
+    const bytes=atob(encoded), buffer=ctx.createBuffer(1,bytes.length/2,24000);
+    const data=buffer.getChannelData(0);
+    for(let i=0;i<data.length;i++){
+      const v=bytes.charCodeAt(i*2)|(bytes.charCodeAt(i*2+1)<<8);
+      data[i]=(v>=32768?v-65536:v)/32768;
     }
-    const src=ctx.createBufferSource();
-    src.buffer=choice;
-    const gain=ctx.createGain();
-    gain.gain.value=.24;
-    src.connect(gain).connect(bus);
-    src.start(0);
+    clips.set(sample,buffer);
+    return buffer;
   }
   function cue(kind,i=0){
     if(!enabled()||!ctx)return;
     const t=ctx.currentTime;
-    if(kind==='launch'){uiQuietUntil=t+3.7;generation++;return}
-    if(kind!=='lamp'&&!window.skyFoley)return;
-    if(kind==='choice'){
-      if(t-last<.095)return;
-      last=t;generation++;
-      playChoice();return;
-    }
-    // Keep quick decorative taps distinct, even when alternating objects.
+    if(kind==='launch'){uiQuietUntil=t+3.7;return}
+    if(kind!=='choice' && (t<uiQuietUntil || (kind!=='lamp'&&!effects[kind])))return;
     const gap=['lamp','lantern','cloud','nian'].includes(kind) ? .032 : .145;
-    if((kind!=='lamp'&&!effects[kind])||t<uiQuietUntil||t-last<gap)return;
+    if(kind!=='choice' && t-last<gap)return;
+    if(kind==='lamp'){last=t;ringLamp();return}
+    const [sample,level,speed=1]=kind==='choice'?['choice',.24]:effects[kind];
+    const buffer=sampleBuffer(sample);
+    if(!buffer)return;
     last=t;
-    if(kind==='lamp'){generation++;ringLamp();return}
-    const token=++generation,[sample,level,speed=1]=effects[kind];
-    const [offset,duration]=window.skyFoley.marks[sample];
     const rate=kind==='nian'?[.84,1,1.26][i]||.84:kind==='wish'?[1.14,1.04,.95,1.08,.87,.98][i]||1:speed;
-    bank?.then(buffer=>{
-      if(!buffer||token!==generation||!enabled()||ctx.currentTime-t>.2)return;
-      const play=(gain,r)=>{
-        const src=ctx.createBufferSource(),amp=ctx.createGain(),now=ctx.currentTime;
-        src.buffer=buffer;src.playbackRate.value=r;
-        amp.gain.setValueAtTime(gain,now);
-        amp.gain.setValueAtTime(gain,now+duration*.8/r);
-        amp.gain.linearRampToValueAtTime(0,now+duration/r);
-        src.connect(amp).connect(bus);src.start(now,offset,duration);
-      };
-      play(level,rate);
-    });
+    const src=ctx.createBufferSource(),amp=ctx.createGain();
+    src.buffer=buffer;src.playbackRate.value=rate;
+    amp.gain.setValueAtTime(level,t);
+    if(kind!=='choice'){
+      const duration=buffer.duration/rate;
+      amp.gain.setValueAtTime(level,t+duration*.8);
+      amp.gain.linearRampToValueAtTime(0,t+duration);
+    }
+    src.connect(amp);amp.connect(bus);src.start(t);
   }
   document.addEventListener('click',e=>{
     // Saving an image or following a link must never start or resume audio.
@@ -158,10 +137,9 @@ window.installSkySound=function(getGraph){
     if(!wake())return;
     // Only explicit game objects have sounds. Navigation and new UI controls
     // default to silent, including share, copy, back and close.
-    const b=e.target.closest('.dp,.tube,.ink-sw,.sg-choice,.shape-sw');
+    const b=e.target.closest('.dp,.tube,.ink-sw,.shape-sw');
     if(!b||b.disabled||b.closest('#guide,#devBar,#signs[data-picking]'))return;
     if(b.matches('.dp,.tube,.ink-sw'))cue('seal');
-    else if(b.matches('.sg-choice'))cue('choice');
     else if(b.matches('.shape-sw'))cue('wish',Number(b.dataset.ans)||0);
   },true);
   return {cue,enabled,block(v){blocked=forced||v;update()}};

@@ -139,12 +139,15 @@
       return { data: j };
     } catch (e) { return { retry: true }; } finally { clearTimeout(timer); }
   }
-  async function rpc(fn, body) {
+  async function rpc(fn, body, budgetMs) {
     if (CFG.mock) return { error: 'network' };
-    const start = route;
+    const start = route, deadline = budgetMs ? Date.now()+budgetMs : Infinity;
     for (let k = 0; k < ROUTES.length; k++) {
       const i = (start + k) % ROUTES.length;
-      const res = await rpcOnce(i, fn, body, k === 0 && ROUTES.length > 1 ? 3500 : 8000);
+      const remaining=deadline-Date.now();
+      if(remaining<=0)break;
+      const limit=k===0 && ROUTES.length>1 ? 3500 : 8000;
+      const res=await rpcOnce(i,fn,body,Math.min(remaining,limit));
       if (res.retry) continue;
       if (i !== route) { route = i; sess.set('route', String(i)); }
       if (window.NYS_TRACK) NYS_TRACK.set({ via: ROUTES[i].via });
@@ -155,7 +158,7 @@
   }
 
   // Overlap the first read with building the scene and controls. Never race writes.
-  const readSky=(id,key)=>rpc('nys_get_sky',{p_id:id,p_owner_key:key,p_friend_key:key?null:friendKey});
+  const readSky=(id,key,budget)=>rpc('nys_get_sky',{p_id:id,p_owner_key:key,p_friend_key:key?null:friendKey},budget);
   let pending=skyId?{id:skyId,time:Date.now(),promise:readSky(skyId,store.get('owner.'+skyId))}:null;
 
   // ---------- 状态 ----------
@@ -282,10 +285,13 @@
         (d.shape===SkySigns.shapes[answers[1]??answers[0]] && d.ink===answers[0]%5 &&
         ['zh','en'].some(l=>SkySigns.phrase(answers,l)===d.msg)));
       const body = { p_id: skyId, p_friend_key: friendKey, p_tube: wrapped?Math.floor(Math.random()*5):d.ink, p_shape: wrapped?['ju','xin','xing'][Math.floor(Math.random()*3)]:d.shape, p_message: wrapped?d.msg+(answers.length===3?" ✧":" ✦"):d.msg, p_signer: d.name };
-      let r = await rpc('nys_add_firework', body);
+      // Keep a full 3.5s opportunity on each path. If one fails quickly,
+      // the other can use its remaining time. Never race two writes.
+      const budget=7000;
+      let r = await rpc('nys_add_firework', body, budget);
       if (r.error === 'already_sent' || r.error === 'network') {
         // Check the sender's receipt even if the first route lost its response.
-        const receipt = await readSky(skyId, null);
+        const receipt = await readSky(skyId, null, budget);
         if (!receipt.mine) return { error: receipt.error || r.error };
         r = receipt;
       }
@@ -549,7 +555,19 @@
     sky.closeSheet(); openSigns();
   };
   const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
-  ['createWrap', 'shareWrap'].forEach((id) => $(id).addEventListener('click', (e) => { if (e.target.id === id || e.target.closest('[data-close]')) $(id).hidden = true; }));
+  let creation = null;
+  function setCreation(task) {
+    creation=task;
+    $('ownerName').readOnly=!!task;
+    $('createBtn').disabled=!!task;
+    $('restoreSky').disabled=!!task;
+    $('createBtn').querySelector('span').textContent=t(task?'creating':'createGo');
+  }
+  ['createWrap','shareWrap'].forEach(id=>$(id).addEventListener('click',e=>{
+    if(e.target.id!==id && !e.target.closest('[data-close]'))return;
+    $(id).hidden=true;
+    if(id==='createWrap' && creation)setCreation(null);
+  }));
   $('ownerName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('createBtn').click(); } });
   // 输入错误就地提示：框变朱红、抖一下，下面一行小红字；一开始打字就消失
   function fieldErr(input, errEl, msg) {
@@ -608,17 +626,17 @@
     closePrivate();
     location.replace(skyUrl(data.id));
   };
-  let creating = false;
   $('createBtn').addEventListener('click', async () => {
     const name = $('ownerName').value.trim();
     if (!name) return fieldErr($('ownerName'), $('nameErr'), t('err_name_required'));
-    if (creating) return; creating = true; $('createBtn').querySelector('span').textContent = t('creating');
+    if (creation) return;
+    const task={}; setCreation(task);
     const slot = 'creating.' + name;
     const key = prepareCreation(slot);
-    $('ownerName').readOnly = true;
     const r = key ? await rpc('nys_create_once', { p_name:name, p_lang:lang, p_key:key, p_device:friendKey }) : {error:'storageFail'};
-    $('ownerName').readOnly = false;
-    creating = false; $('createBtn').querySelector('span').textContent = t('createGo');
+    // Closing detaches this request. Keep the same idempotency key for a retry.
+    if(creation!==task)return;
+    setCreation(null);
     if (!r.error && !rememberOwner(r.id,key)) r.error='storageFail';
     if (r.error === 'storageFail') return fieldErr($('ownerName'), $('nameErr'), t('storageFail'));
     if (r.error && r.error !== 'network' && store.get(slot) === key) store.clear(slot);

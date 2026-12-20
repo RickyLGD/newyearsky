@@ -434,12 +434,20 @@ window.SkySigns = (() => {
       busy=false;b.disabled=false;b.textContent=words().retry;
       $('#sgError').textContent=err;$('#sgError').hidden=false;
     }
+    let lastPick;
     el.onclick=e=>{
       const b=e.target.closest('button');
       if(!b||busy||choosing||b.disabled)return;
       if(b.dataset.edit!=null)return jump(+b.dataset.edit);
       if(b.dataset.ans!=null){
         if(step>2||!pages[step].contains(b))return;
+        // Reject a second tap carried over from the previous question.
+        // Keyboard and accessibility activation have no pointer coordinates.
+        const now=performance.now();
+        if(e.detail && lastPick && step===lastPick.step+1 &&
+          now-lastPick.time<260 && Math.hypot(e.clientX-lastPick.x,e.clientY-lastPick.y)<24)return;
+        lastPick=e.detail?{time:now,step,x:e.clientX,y:e.clientY}:null;
+        window.Sky?.cue?.('choice');
         const k=step;
         answers[k]=+b.dataset.ans;
         save(answers);

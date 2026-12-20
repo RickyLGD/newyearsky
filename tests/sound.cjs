@@ -6,7 +6,7 @@ let saved="2";
 global.localStorage={getItem:()=>saved,setItem:(_,v)=>saved=v};
 global.document={hidden:false,documentElement:{lang:'zh'},addEventListener(k,f){events[k]=f}};
 global.fetch=async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(4)});
-require('../foley.js');require('../sound.js');
+require('../taps.js');require('../effects.js');require('../sound.js');
 let graphs=0;
 const changes=[],ramps=[];
 const gain={setTargetAtTime(v){changes.push(v)},setValueAtTime(v){levels.push(v)},linearRampToValueAtTime(...x){ramps.push(x)},exponentialRampToValueAtTime(...x){ramps.push(x)},cancelScheduledValues(){}};
@@ -19,11 +19,11 @@ const ctx={currentTime:0,
      start(t){n.startAt=t},stop(t){n.stopAt=t}};
    notes.push(n);return n;
  },createBuffer(ch,len,hz){
-   assert.deepEqual([ch,len,hz],[1,2184,24000]);
+   assert.deepEqual([ch,hz],[1,24000]);
    const samples=new Float32Array(len);
-   return {getChannelData:()=>samples,samples};
+   return {duration:len/hz,getChannelData:()=>samples,samples};
  },createGain:()=>({gain,connect(){}}),decodeAudioData:(data,ok)=>ok({}),
- createBufferSource:()=>({playbackRate:{},connect:x=>x,start(...args){if(args.length===1)assert(Math.abs(Math.max(...this.buffer.samples.map(Math.abs))-.68)<.0001);starts.push(args);rates.push(this.playbackRate.value)}}),
+ createBufferSource:()=>({playbackRate:{},connect:x=>x,start(...args){if(this.buffer.samples?.length===2184)assert(Math.abs(Math.max(...this.buffer.samples.map(Math.abs))-.68)<.0001);starts.push(args);rates.push(this.playbackRate.value)}}),
  suspend:async()=>ctx.state='suspended',resume:async()=>ctx.state='running'};
 const install=()=>window.installSkySound(()=>{graphs++;return {ctx,bus:{gain}}});
 const tick=()=>new Promise(r=>setImmediate(r));
@@ -45,8 +45,8 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
    const b={dataset:{ans:String(i)},matches:s=>s==='.sg-choice',closest:s=>s==='.sg-page-'+page?{}:null};
    ctx.currentTime+=.16;const n=starts.length;
    const pick=()=>events.click({isTrusted:true,target:{closest:s=>s.includes('.sg-choice')?b:null}});
-   pick();pick();await tick();
-   assert.equal(starts.length,n+1);assert.deepEqual(starts[n],[0]);
+   pick();pick();assert.equal(starts.length,n);a.cue("choice");await tick();
+   assert.equal(starts.length,n+1);assert.deepEqual(starts[n],[ctx.currentTime]);
  }
  const random=Math.random;
  try{
@@ -73,7 +73,7 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
    events.click({isTrusted:true,target:{closest:s=>s.includes('.nian')?cub:null}});
    a.cue('nian',i);await tick();
    assert.equal(starts.length,n+1);assert.equal(rates[n],rate);
-   assert.deepEqual(starts[n],[ctx.currentTime,...window.skyFoley.marks.cloud]);
+   assert.deepEqual(starts[n],[ctx.currentTime]);
  }
  const before=changes.slice();
  assert.equal(before.at(-1),.22);
@@ -88,20 +88,17 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  location.search='?mute=1';saved='0';const c=install();click();assert.equal(c.enabled(),false);
  location.search='';starts.length=0;ctx.currentTime=0;
  window.OfflineAudioContext=class {decodeAudioData(data,ok){ok({})}};
- install();await tick();assert.equal(starts.length,0);
+ const firstInstall=install();await tick();assert.equal(starts.length,0);
  const first={dataset:{ans:'0'},matches:s=>s==='.sg-choice',closest:()=>null};
- events.click({isTrusted:true,target:{closest:s=>s.includes('.sg-choice')?first:null}});await tick();
+ events.click({isTrusted:true,target:{closest:s=>s.includes('.sg-choice')?first:null}});firstInstall.cue('choice');await tick();
  assert.equal(starts.length,2);assert.deepEqual(starts[0],[0]);
  assert(starts.some(x=>x[1]===1.14));
- const foley=window.skyFoley;
- delete window.skyFoley;
- let loaded;
- document.getElementById=id=>{assert.equal(id,'sky-foley');return {addEventListener(type,cb){assert.equal(type,'load');loaded=cb}}};
+ delete window.skyEffects;
  starts.length=0;
- const late=install();click();late.cue('lantern');late.cue('choice');await tick();
- assert.deepEqual(starts,[[0,1.14]]);
- window.skyFoley=foley;loaded();late.cue('lantern');await tick();
- assert.deepEqual(starts[1],[ctx.currentTime,...foley.marks.paper]);
+ const late=install();click();late.cue('lantern');await tick();
+ assert.deepEqual(starts,[[0],[0,1.14]]);
+ assert.equal(rates.at(-2),.79);
+ ctx.currentTime+=.3;late.cue('lantern');
  assert.equal(rates.at(-1),.79);
  for(const kind of ['lantern','lamp','nian','cloud']){
    const before=kind==='lamp'?notes.length:starts.length;
