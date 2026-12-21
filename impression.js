@@ -450,7 +450,6 @@ window.SkySigns = (() => {
         if(e.detail && lastPick && step===lastPick.step+1 &&
           now-lastPick.time<260 && Math.hypot(e.clientX-lastPick.x,e.clientY-lastPick.y)<24)return;
         lastPick=e.detail?{time:now,step,x:e.clientX,y:e.clientY}:null;
-        window.Sky?.cue?.('choice');
         const k=step;
         answers[k]=+b.dataset.ans;
         save(answers);

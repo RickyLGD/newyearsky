@@ -196,15 +196,33 @@
     dlg.setAttribute('aria-label',img.alt);
     const row=document.createElement('div');
     row.style.cssText='display:flex;gap:12px';
-    const close=document.createElement('button'), save=document.createElement('a');
+    const mobile=/Android|iPhone|iPad|iPod|Mobile|MicroMessenger|XiaoHongShu|RedNote/i.test(navigator.userAgent)
+      || (navigator.maxTouchPoints>1 && /Macintosh/.test(navigator.userAgent));
+    const close=document.createElement('button'), save=document.createElement(mobile?'button':'a');
+    const filename=report?'sky-2027.png':'invite-2027.png';
+    const hold=txt('长按上方图片，选择「保存图片」','Touch and hold the image to save it.');
     const style='font:inherit;min-height:44px;box-sizing:border-box;border:2px solid #1d1a17;box-shadow:3px 3px #1d1a17;padding:9px 26px;text-decoration:none;cursor:pointer;';
     close.style.cssText=style+'background:'+paper+';color:'+ink;
     save.style.cssText=style+'background:'+red+';color:'+paper;
     close.textContent=txt('返回','Back');
-    save.textContent=txt('下载图片','Download');
-    save.download=report?'sky-2027.png':'invite-2027.png';
+    save.textContent=mobile?txt('分享图片','Share image'):txt('下载图片','Download');
+    if(!mobile)save.download=filename;
     const log=(event)=>window.NYS_TRACK?.capture((report?'finale_poster_':'invite_poster_')+event);
-    save.onclick=()=>log('download_click');
+    let shareFile;
+    save.onclick=mobile?async()=>{
+      const file=shareFile;
+      if(!file||save.disabled)return;
+      save.disabled=true;
+      try{
+        await navigator.share({files:[file]});
+        log('image_shared');
+      }catch(e){
+        if(file===shareFile && e.name!=='AbortError'){
+          hint.textContent=hold;
+          save.hidden=true;
+        }
+      }finally{save.disabled=false}
+    }:()=>log('download_click');
     const retry=document.createElement('button');
     retry.style.cssText=save.style.cssText;
     retry.textContent=txt('重新生成','Retry');
@@ -213,6 +231,7 @@
     function discardPreview(){
       img.remove();
       save.hidden=true;
+      shareFile=null;
       save.removeAttribute('href');
       if(blobURL)URL.revokeObjectURL(blobURL);
       blobURL=null;
@@ -272,17 +291,42 @@
         const blob=await Promise.race([new Promise(resolve=>canvas.toBlob(resolve,'image/png')),stopped]);
         if(!current())return;
         if(!blob)throw Error('PNG');
-        blobURL=URL.createObjectURL(blob);
-        const preview=await Promise.race([loadImage(blobURL,cleanups),stopped]);
+        // A data-backed IMG survives long-press menus in webviews that
+        // cannot resolve a blob URL outside the page. Keep the PNG local.
+        let previewURL;
+        if(mobile){
+          const encoded=new Promise((resolve,reject)=>{
+            const reader=new FileReader();
+            reader.onload=()=>resolve(reader.result);
+            reader.onerror=()=>reject(Error('PNG preview'));
+            cleanups.push(()=>{reader.onload=reader.onerror=null;if(reader.readyState===1)reader.abort()});
+            reader.readAsDataURL(blob);
+          });
+          previewURL=await Promise.race([encoded,stopped]);
+          if(!current())return;
+        }else previewURL=blobURL=URL.createObjectURL(blob);
+        const preview=await Promise.race([loadImage(previewURL,cleanups),stopped]);
         if(!current())return;
         preview.style.cssText=img.style.cssText;
         preview.alt=img.alt;
         img=preview;
         body.prepend(img);
-        save.href=blobURL;
-        save.hidden=false;
-        hint.hidden=!/MicroMessenger|XiaoHongShu|RedNote/i.test(navigator.userAgent);
-        hint.textContent=txt('下载没反应？试试长按图片保存','If download fails, touch and hold the image to save it.');
+        if(mobile){
+          hint.textContent=hold;
+          if(navigator.share && navigator.canShare){
+            try{
+              const file=new File([blob],filename,{type:'image/png'});
+              if(navigator.canShare({files:[file]})){
+                shareFile=file;
+                save.hidden=false;
+              }
+            }catch{} // The image itself remains available.
+          }
+        }else{
+          save.href=blobURL;
+          save.hidden=false;
+          hint.hidden=true;
+        }
         if(!viewed){viewed=true;log('view');}
       } catch {
         if(!current())return;

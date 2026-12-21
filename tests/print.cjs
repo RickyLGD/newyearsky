@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const source=fs.readFileSync(__dirname+'/../print.js','utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function fixture(){
+function fixture(ua="Desktop"){
   const scripts=[],timers=new Map(),late=[],urls=new Set(),nodes=[];
   let failure='',counter=0;
   const pending=(name,callback)=>failure===name ? late.push(callback) : callback();
@@ -21,7 +21,7 @@ function fixture(){
   }
   class Image extends Element {
     constructor(){super('img')}
-    set src(url){pending(url.startsWith('blob:')?'preview':'image',()=>this.onload?.())}
+    set src(url){this.url=url;pending(/^(blob:|data:image)/.test(url)?'preview':'image',()=>this.onload?.())}
   }
   class TestURL extends URL {
     static createObjectURL(){const url='blob:'+ ++counter;urls.add(url);return url}
@@ -38,12 +38,12 @@ function fixture(){
     fonts:{get ready(){return new Promise(resolve=>pending('fonts',resolve))}}
   };
   const env={URL:TestURL,location:{href:'https://example.invalid/'},Image,document,
-    navigator:{userAgent:'MicroMessenger'},getComputedStyle:()=>({getPropertyValue:()=>''}),
+    navigator:{userAgent:ua},File:require('node:buffer').File,FileReader:class {readAsDataURL(){pending('encode',()=>{this.result='data:image/png;base64,AAAA';this.onload?.()})}},getComputedStyle:()=>({getPropertyValue:()=>''}),
     setTimeout(fn,ms){assert.equal(ms,8000);timers.set(fn,ms);return fn},
     clearTimeout(fn){timers.delete(fn)}};
   env.window=env;vm.runInNewContext(source,env);
   return {
-    print(fail){failure=fail;return env.skyPrint({owner:'小满',url:'?s=debugsky'})},
+    env,nodes,print(fail){failure=fail;return env.skyPrint({owner:'小满',url:'?s=debugsky'})},
     controls(){return document.getElementById('sky-print').children[0].children.at(-1).children},
     async retry(){failure='';await this.controls()[1].onclick()},
     timeout(){assert.equal(timers.size,1);[...timers.keys()][0]()},
@@ -51,6 +51,22 @@ function fixture(){
   };
 }
 (async()=>{
+  for(const ua of ['MicroMessenger','XiaoHongShu','iPhone','Android']){
+    const f=fixture(ua);await f.print('');
+    const [close,,save]=f.controls();
+    assert.equal(save.hidden,true);assert.equal(save.href,undefined);
+    assert.equal(f.nodes.some(n=>n.tag==='a'),false);
+    assert(f.nodes.some(n=>n.url?.startsWith('data:image/png;')));
+    assert.equal(f.urls.size,0);close.onclick();
+  }
+  const m=fixture('iPhone');let sent;
+  m.env.navigator.canShare=()=>true;m.env.navigator.share=async p=>{sent=p};
+  await m.print('');const btn=m.controls()[2];assert.equal(btn.hidden,false);await btn.onclick();
+  assert.equal(sent.files[0].type,'image/png');assert.equal(sent.files[0].name,'invite-2027.png');
+  m.env.navigator.share=async()=>{throw Error('unavailable')};
+  await btn.onclick();assert(btn.hidden);assert.equal(m.urls.size,0);
+  const r=fixture('MicroMessenger'),pending=r.print('encode');await tick();r.timeout();await pending;
+  assert(!r.controls()[1].hidden);await r.retry();assert(r.controls()[2].hidden);
   for(const stage of ['qr','image','fonts','blob','preview']){
     const f=fixture(),run=f.print(stage);
     await tick();f.timeout();await run;

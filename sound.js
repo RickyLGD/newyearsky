@@ -69,28 +69,9 @@ window.installSkySound=function(getGraph){
   },true);
   window.addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
   window.addEventListener('pageshow',update);
-  // Original string lights: one random pitch per tap, plus a delayed overtone.
-  function ringLamp(){
-    const t=ctx.currentTime+0.01;
-    const f=1046*Math.pow(2,(Math.floor(Math.random()*5)*2)/12);
-    function tone(hz,type,peak,duration,delay=0){
-      const osc=ctx.createOscillator(),amp=ctx.createGain(),at=t+delay;
-      osc.type=type;
-      osc.frequency.setValueAtTime(hz,at);
-      amp.gain.setValueAtTime(0,at);
-      amp.gain.linearRampToValueAtTime(peak,at+0.006);
-      amp.gain.exponentialRampToValueAtTime(0.0005,at+duration);
-      osc.connect(amp).connect(bus);
-      osc.start(at);
-      osc.stop(at+duration+0.02);
-    }
-    tone(f,'triangle',0.06,0.5);
-    tone(f*2.01,'sine',0.025,0.35,0.01);
-  }
-  // The same tactile vocabulary is used on the three sets of illustrated cards.
+  // Scene taps use quiet recordings. No synthesized notification tones.
   const effects={
-    lantern:['paper',.24,.79],seal:['seal',.63],cloud:['cloud',.27],nian:['cloud',.68],
-    wish:['burst',.34],
+    lamp:['paper',.13,.72],lantern:['paper',.24,.79],cloud:['cloud',.27],nian:['cloud',.68],
   };
   // Decode only the tapped clip, synchronously, once. The original recording
   // and pitch are available even when the larger secondary effects are delayed.
@@ -111,36 +92,28 @@ window.installSkySound=function(getGraph){
     if(!enabled()||!ctx)return;
     const t=ctx.currentTime;
     if(kind==='launch'){uiQuietUntil=t+3.7;return}
-    if(kind!=='choice' && (t<uiQuietUntil || (kind!=='lamp'&&!effects[kind])))return;
-    const gap=['lamp','lantern','cloud','nian'].includes(kind) ? .032 : .145;
-    if(kind!=='choice' && t-last<gap)return;
-    if(kind==='lamp'){last=t;ringLamp();return}
-    const [sample,level,speed=1]=kind==='choice'?['choice',.24]:effects[kind];
+    if(t<uiQuietUntil || !effects[kind] || t-last<.032)return;
+    const [sample,level,speed=1]=effects[kind];
     const buffer=sampleBuffer(sample);
     if(!buffer)return;
     last=t;
-    const rate=kind==='nian'?[.84,1,1.26][i]||.84:kind==='wish'?[1.14,1.04,.95,1.08,.87,.98][i]||1:speed;
+    const rate=kind==='nian'?[.84,1,1.26][i]||.84:speed;
     const src=ctx.createBufferSource(),amp=ctx.createGain();
     src.buffer=buffer;src.playbackRate.value=rate;
     amp.gain.setValueAtTime(level,t);
-    if(kind!=='choice'){
-      const duration=buffer.duration/rate;
-      amp.gain.setValueAtTime(level,t+duration*.8);
-      amp.gain.linearRampToValueAtTime(0,t+duration);
-    }
+    const duration=buffer.duration/rate;
+    amp.gain.setValueAtTime(level,t+duration*.8);
+    amp.gain.linearRampToValueAtTime(0,t+duration);
     src.connect(amp);amp.connect(bus);src.start(t);
   }
   document.addEventListener('click',e=>{
-    // Saving an image or following a link must never start or resume audio.
-    if(!e.isTrusted||blocked||e.target.closest('#sky-print,a'))return;
+    // Only interacting with the sky can start music. Transitions, forms,
+    // posters, sharing and downloading must not wake the audio context.
+    if(!e.isTrusted||blocked||e.target.closest('#sky-print,a,.sheet-wrap,.card-wrap,#signs'))return;
+    const target=e.target.closest('#mainBtn,.dp,.tube,.nian,.lantern,[data-tap]');
+    if(!target||target.disabled)return;
     active=true;
-    if(!wake())return;
-    // Only explicit game objects have sounds. Navigation and new UI controls
-    // default to silent, including share, copy, back and close.
-    const b=e.target.closest('.dp,.tube,.ink-sw,.shape-sw');
-    if(!b||b.disabled||b.closest('#guide,#devBar,#signs[data-picking]'))return;
-    if(b.matches('.dp,.tube,.ink-sw'))cue('seal');
-    else if(b.matches('.shape-sw'))cue('wish',Number(b.dataset.ans)||0);
+    wake();
   },true);
   return {cue,enabled,block(v){blocked=forced||v;update()}};
 };
