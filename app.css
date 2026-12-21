@@ -246,3 +246,7 @@ html[lang="en"] .card-wrap.finale { padding-bottom: calc(196px + var(--sb)); } /
 .in-wx.manual-copy #copyMini { display: none; }
 .mini-link.recovery { display: block; margin: 0 auto; }
 #privateCode { user-select: text; -webkit-user-select: text; font-size: 16px; }
+
+#sgRestore { position:absolute; top:0; right:0; min-height:40px; padding:0 4px; background:none; border:0; color:var(--paper); font:600 12px var(--song); text-shadow:1px 1px var(--navy); }
+#copyPrivate[hidden] { display:none; }
+#backupSky { color:var(--red); font-weight:700; }

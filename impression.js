@@ -202,7 +202,7 @@ window.SkySigns = (() => {
     if(step===1)return `<span class="sg-bloom" aria-hidden="true"><img alt="" decoding="async" data-bloom="${i}"><canvas width="224" height="224"></canvas></span>`;
     return `<span class="sg-print" aria-hidden="true" style='${still(i+(step===2?6:0))}'></span>`;
   }
-  function mount({owner,submit,manual,track,close,initial=[],save}){
+  function mount({owner,submit,manual,track,close,restore,initial=[],save}){
     const stage=document.getElementById('stage');
     const el=document.createElement('section');
     el.id='signs';
@@ -216,6 +216,7 @@ window.SkySigns = (() => {
     const page=k=>`<div class="sg-options sg-page-${k}" hidden>${copy.zh[k].map((_,i)=>
       `<button class="sg-choice" data-ans="${i}" type="button">${art(k,i)}<span class="sg-label"></span></button>`).join('')}</div>`;
     el.innerHTML=`<div class="sg-scene">
+        <button type="button" id="sgRestore"></button>
         <div id="sgChapter" class="cart" aria-hidden="true"></div>
         <h2 id="sgTitle" tabindex="-1" aria-live="polite"><span></span> <b></b></h2>
         ${[0,1,2].map(page).join('')}
@@ -354,6 +355,7 @@ window.SkySigns = (() => {
         tab.querySelector('b').textContent=w.steps[k];
         pages[k].querySelectorAll('.sg-choice').forEach((b,i)=>b.lastElementChild.textContent=copy[lang()][k][i]);
       });
+      $('#sgRestore').textContent=tr('找回夜空','Restore');
       $('#sgExit').textContent=w.exit;
       $('#sgEdit').textContent=w.extra;
     }
@@ -364,6 +366,7 @@ window.SkySigns = (() => {
       const first=step===0&&!editing;
       $('#sgBack').hidden=first;
       $('#sgExit').hidden=!first;
+      $('#sgRestore').hidden=!first || !restore;
       $('#sgBack').textContent=editing?tr('返回','Return'):w.back;
       stage.classList.toggle('sg-ready',done);
       $('#sgChapter').textContent=w.chapters[step];
@@ -465,7 +468,8 @@ window.SkySigns = (() => {
         setTimeout(advance,k===1?110:85);
         return;
       }
-      if(b.id==='sgExit')leave();
+      if(b.id==='sgRestore')restore?.();
+      else if(b.id==='sgExit')leave();
       else if(b.id==='sgBack')jump(editing?3:step-1);
       else if(b.id==='sgSend')send();
       else if(b.id==='sgEdit'){const d=draft();leave();manual(d);}

@@ -314,7 +314,7 @@
       if (app.mode !== 'owner' || !it.id) return;
       const s = ledger(); const first = !s.has(it.id); s.add(it.id); store.set('opened.' + skyId, JSON.stringify([...s]));
       if (first) track('firework_opened', { sky_id: skyId, opened_n: s.size });
-      rpc('nys_mark_opened', { p_id: skyId, p_owner_key: store.get('owner.' + skyId), p_firework: it.id });
+      queueOpened(skyId, it.id);
     },
     main(st) {
       if (app.mode === 'loading') return false;
@@ -332,22 +332,29 @@
       track('firework_panel_open', { sky_id: skyId }); // 朋友点了“给 TA 放一支”：和 firework_sent 相比，就是朋友这一步的转化率
       openSigns(); return false;
     },
-    // 本机到零点：先在本机庆祝（不等后台），再错峰去问后台要解封的数据——先随机等 0–1.5 秒，之后每 3–5 秒问一次，别整齐地打服务器
+    // 本机到零点：先在本机庆祝（不等后台），再错峰去问后台要解封的数据——主人优先取信，访客稍后刷新，持续失败时退避
     zero() {
       if (app.mode !== 'owner' && app.mode !== 'friend') return; // 加载中、首页、出错都不算（元旦当天打开链接，加载那一下 ms 也是 0）
       if (!app.zeroAt) {
         app.zeroAt = Date.now();
         if (app.sawCount && !store.get('cheer.' + skyId)) { store.set('cheer.' + skyId, '1'); celebrate('full'); }
       }
-      if (zeroPoll === null) zeroPoll = setTimeout(pollUnlock, Math.random() * 1500);
+      if (zeroPoll === null) {
+        const delay = app.mode === 'owner' ? Math.random()*2000 : 2500 + Math.random()*10000;
+        zeroPoll = setTimeout(pollUnlock, delay);
+      }
     },
   };
-  let zeroPoll = null, lastSec = '';
+  let zeroPoll = null, zeroAttempts = 0, lastSec = '';
   function pollUnlock() {
-    zeroPoll = setTimeout(pollUnlock, 3000 + Math.random() * 2000);
+    const gap = Math.min(24000, 3000 * 2 ** Math.min(3, zeroAttempts));
+    zeroPoll = setTimeout(pollUnlock, gap * (1 + Math.random() * 0.5));
+    if (document.hidden || activeRead || navigator.onLine === false) return;
+    zeroAttempts++;
     refresh(true);
   }
   function stopUnlockPoll() {
+    zeroAttempts = 0;
     clearTimeout(zeroPoll);
     zeroPoll = null;
   }
@@ -355,9 +362,45 @@
   if (qs.has('mute')) Sky.mute(true);
   let sky; sky = startSky(T);
 
+  // Disconnects can leave a full collection to sync. Bound the backlog and
+  // let the next successful read retry any unconfirmed marks.
+  const marks = new Map();
+  let writing = 0;
+  function queueOpened(id, firework) {
+    if (marks.has(firework)) return;
+    marks.set(firework, {id, started:false});
+    drainMarks();
+  }
+  function drainMarks() {
+    for (const [firework, mark] of marks) {
+      if (writing >= 2) return;
+      if (mark.started) continue;
+      const key = store.get('owner.' + mark.id);
+      if (!key) { marks.delete(firework); continue; }
+      writing++;
+      mark.started = true;
+      rpc('nys_mark_opened', {p_id:mark.id, p_owner_key:key, p_firework:firework})
+        .then(result => {
+          if (result.error) {
+            // Stop the queued batch on failure, without dropping the local ledger.
+            for (const [k,v] of marks) if (!v.started) marks.delete(k);
+          }
+        }).finally(() => { marks.delete(firework); writing--; drainMarks(); });
+    }
+  }
+
   // ---------- 读一片夜空 ----------
   // quiet：后台定时刷新、切回页面时的刷新，失败了不打扰人；只有用户自己点的操作失败才提示
   let activeRead = null, readVersion = 0, lastReadAt = 0;
+  let retryTimer = null, retryCount = 0;
+  function retryFirstRead(id) {
+    if (retryTimer !== null || retryCount >= 2 || document.hidden || navigator.onLine === false) return;
+    const delay = [1800, 5500][retryCount++] + Math.random()*1200;
+    retryTimer = setTimeout(function retryLoad() {
+      retryTimer = null;
+      if (id === skyId && app.mode === 'error' && navigator.onLine !== false) refresh(true);
+    }, delay);
+  }
   function refresh(quiet) {
     if (!skyId || (quiet && document.hidden)) return;
     if (activeRead && activeRead.id === skyId) return activeRead.promise;
@@ -391,12 +434,13 @@
     if (r.error === 'not_found') { stopUnlockPoll(); sky.toast(t('notFound'), 3200); skyId = null; cleanUrl(); return landing(); }
     if (r.error) {
       // 第一次就没打开：别让按钮一直停在“正在打开”，换成“重新加载”
-      if (app.mode === 'loading' || app.mode === 'error') { if (app.mode === 'loading') track('load_failed', { sky_id: skyId, error: r.error, ms: Date.now() - t0 }); app.mode = 'error'; sky.tick(); }
+      if (app.mode === 'loading' || app.mode === 'error') { if (app.mode === 'loading') track('load_failed', { sky_id: skyId, error: r.error, ms: Date.now() - t0 }); app.mode = 'error'; sky.tick(); if (r.error === 'network') retryFirstRead(id); }
       if (!quiet) sky.toast(t('err_network'), 3200);
       return;
     }
     // 校准本机时间：服务器的“现在”大约是请求来回的正中间；只信来回最快的那一次（网慢时那次误差大）
     if (t1 - t0 <= app.rtt) { app.rtt = t1 - t0; app.offset = Date.parse(r.now) - (t0 + t1) / 2; }
+    clearTimeout(retryTimer); retryTimer = null; retryCount = 0;
     lastReadAt = t1;
     app.data = r; app.unlockAt = Date.parse(r.unlock_at);
     if (r.unlocked || nowMs() < app.unlockAt) {
@@ -411,7 +455,7 @@
       const L = r.unlocked ? ledger() : new Set();
       items = (r.items || []).map((f) => { const it = toItem(f); if (L.has(f.id)) it.opened = true; return it; });
       // 本机记过“已放”、服务器还没记上的：悄悄补一次，不等结果
-      (r.items || []).forEach((f) => { if (L.has(f.id) && !f.opened) rpc('nys_mark_opened', { p_id: skyId, p_owner_key: ownerKey, p_firework: f.id }); });
+      (r.items || []).forEach((f) => { if (L.has(f.id) && !f.opened) queueOpened(skyId, f.id); });
     }
     sky.load({ view: app.mode === 'owner' ? 'owner' : 'friend', owner: r.owner_name, count: r.count, after: r.unlocked, items });
     if(r.unlocked && app.mode==='owner'){
@@ -493,7 +537,7 @@
     try{initial=JSON.parse(store.get('answers.'+skyId)||'[]')}catch{}
     if(!Array.isArray(initial)||initial.length>3||initial.some(i=>!Number.isInteger(i)||i<0||i>5))initial=[];
     track('sign_open');
-    SkySigns.mount({owner:app.data.owner_name,track,initial,
+    SkySigns.mount({owner:app.data.owner_name,track,initial,restore:()=>privatePanel(false),
       save:a=>store.set('answers.'+skyId,JSON.stringify(a)),
       submit:sky.sendSign,manual:sky.customize,close:()=>{sky.tick();$('mainBtn').focus({preventScroll:true})}});
   }
@@ -537,6 +581,7 @@
       <h2 id="privateTitle"></h2>
       <p class="owner-note" data-t="privateNote"></p>
       <input id="privateCode" autocomplete="off" spellcheck="false" autocapitalize="off" data-ta="privateLabel">
+      <button type="button" class="pill" id="copyPrivate" data-t="copyPrivate" hidden></button>
       <p class="field-err" id="privateErr" hidden></p>
       <button class="fuse" id="privateGo" type="button"><span></span></button>
     </div></div>
@@ -593,6 +638,7 @@
   function privatePanel(backup) {
     const code = $('privateCode');
     if (backup && (app.mode !== 'owner' || !store.get('owner.' + skyId))) return;
+    $('copyPrivate').hidden = !backup;
     code.readOnly = backup;
     code.value = backup ? backupPrefix + skyId + '.' + store.get('owner.' + skyId) : '';
     $('privateErr').hidden = true;
@@ -605,6 +651,14 @@
     $('privateWrap').hidden = false;
     if (backup) code.select(); else code.focus();
   }
+  $('copyPrivate').onclick = async () => {
+    const code = $('privateCode');
+    if (!code.readOnly || !code.value || $('privateWrap').hidden) return;
+    if (!await copyText(code.value, null, t('privateCopied')) && code.readOnly && code.value) {
+      code.select();
+      fieldErr(code, $('privateErr'), t('copyPrivateFail'));
+    }
+  };
   $('restoreSky').onclick = () => privatePanel(false);
   $('backupSky').onclick = () => privatePanel(true);
   $('privateWrap').onclick = e => {
@@ -616,6 +670,7 @@
     const fail = key => fieldErr(code, $('privateErr'), t(key));
     const input = code.value, data = parseBackup(input);
     if (!data) return fail('badBackup');
+    if (app.mode === 'friend' && skyId && data.id !== skyId) return fail('wrongSky');
     btn.disabled = true;
     const r = await readSky(data.id, data.key);
     btn.disabled = false;
@@ -747,9 +802,13 @@
     const elapsed = Date.now() - lastReadAt;
     if (zeroPoll === null && (elapsed < 0 || elapsed >= 3000)) refresh(true);
   }, 30000);
+  window.addEventListener('pageshow', e => {
+    if (e.persisted && skyId) refresh(true);
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && skyId) refresh(true); });
   window.addEventListener('online', () => {
     if (!skyId || document.hidden) return;
+    zeroAttempts = 0;
     if (activeRead?.id === skyId) activeRead.reconnected = true;
     else refresh(true);
   });
