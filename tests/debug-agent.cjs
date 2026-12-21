@@ -5,7 +5,7 @@ const {webcrypto:crypto}=require('node:crypto');
 const source=file=>fs.readFileSync(__dirname+'/../'+file,'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const id='debugsky', noop=()=>{}, base='https://example.invalid/';
-function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
+function fixture(handler,params='',data=new Map(),{blocked=false,session,language='zh'}={}){
   let lastTimeout,restoreFromQuiz;const attempts=new Map(),gaps=[];
   const calls=[],views=[],controls={},timers=[],events=[],listeners={},polls=new Map();
   let failWrite=blocked,api,redirect,mounts=0;
@@ -22,7 +22,7 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
   const localStorage={getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),
     setItem(k,v){if(failWrite)throw Error('QuotaExceededError');data.set(k,v)}};
   const env={WB:{},warmBloom:noop,NYS_CONFIG:{api:'/proxy',url:'https://direct.invalid'},crypto,document,location,localStorage,
-    navigator:{language:'zh',userAgent:'MicroMessenger'},history:{replaceState:noop},URL,URLSearchParams,
+    navigator:{language,userAgent:'MicroMessenger'},history:{replaceState:noop},URL,URLSearchParams,
     AbortController,addEventListener:(t,f)=>listeners[t]=f,
     setTimeout(f,ms){
       if(f.name==='retryLoad'){const token=Symbol();attempts.set(token,f);return token}
@@ -56,6 +56,17 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session}={}){
 const sky=(unlocked=false)=>({id,role:'owner',owner_name:'QA',items:[],count:0,unlocked,
   now:new Date().toISOString(),unlock_at:'2026-12-31T16:00:00Z'});
 const tests={
+  async defaultChinese(){
+    for(const params of ['', '?lang=en','?s='+id+'&lang=en']){
+      const f=fixture(()=>({...sky(),role:'friend',lang:'en'}),params,new Map([['nys.lang','en']]),{language:'en-US'});
+      await tick();
+      assert.equal(f.api.t('restoreSky'),'找回我的夜空');
+      f.el('langBtn').onclick();
+      assert.equal(f.api.t('restoreSky'),'Restore my sky');
+      f.el('langBtn').onclick();
+      assert.equal(f.api.t('restoreSky'),'找回我的夜空');
+    }
+  },
   async recoverThroughInvite(){
     const f=fixture(({body})=>body.p_owner_key?sky():{...sky(),role:'friend'},'?s='+id);
     await tick();f.restore();assert.equal(f.el('copyPrivate').hidden,true);

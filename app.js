@@ -51,8 +51,8 @@
 
   // ---------- 语言 ----------
   const qs = new URLSearchParams(location.search);
-  let lang = qs.get('lang') === 'en' || qs.get('lang') === 'zh' ? qs.get('lang') : store.get('lang') || (/^zh/i.test(navigator.language || 'zh') ? 'zh' : 'en');
-  if (qs.get('lang') === 'en' || qs.get('lang') === 'zh') store.set('lang', lang);
+  // 每次打开都从中文开始，手动切换只影响当前页面。
+  let lang = 'zh';
   function t(key, vars) {
     // 英文单数：有 key_1 这条文案、且 n 是 1 时用它（"1 friend" 而不是 "1 friends"）
     if (vars && String(vars.n) === '1' && STR[lang] && STR[lang][key + '_1'] != null) key += '_1';
@@ -68,7 +68,6 @@
   function cleanUrl() {
     const u = new URL(location.href); u.hash = ''; u.search = '';
     if (skyId) u.searchParams.set('s', skyId);
-    if (qs.get('lang')) u.searchParams.set('lang', lang);
     history.replaceState(null, '', u.pathname + u.search);
   }
   cleanUrl();
@@ -552,7 +551,7 @@
     // 自己还没有夜空：回首页并直接弹出“开一片跨年夜空”，少点一下
     track('return_invite_start');
     sess.set('returnTo',app.data.owner_name);
-    location.href = mine && store.get('owner.' + mine) ? skyUrl(mine)+'&reply=1' : baseUrl() + '?new=1&reply=1' + (lang === 'en' ? '&lang=en' : '');
+    location.href = mine && store.get('owner.' + mine) ? skyUrl(mine)+'&reply=1' : baseUrl() + '?new=1&reply=1';
   }
 
   // ---------- 开夜空、邀请：和放烟花同一种纸面板 ----------
@@ -778,7 +777,7 @@
     else document.title = t(app.mode === 'loading' || app.mode === 'error' ? 'docTitleLoading' : 'docTitle'); // 打开别人的链接还没拿到名字时，别写“我的”
     sayKey = ''; sky.relabel();
   }
-  $('langBtn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; store.set('lang', lang); applyLang(); track('lang_switch', { to: lang }); });
+  $('langBtn').addEventListener('click', () => { lang = lang === 'zh' ? 'en' : 'zh'; applyLang(); track('lang_switch', { to: lang }); });
 
   if (rehearsal) window.NYS_REHEARSAL?.init(async mode => {
     if (app.mode !== 'owner' || !skyId || app.data?.unlocked) return;

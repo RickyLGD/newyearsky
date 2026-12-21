@@ -10,7 +10,7 @@ for (const path of ['demo/index.html','demo/woodblock.html','demo/en/index.html'
  const html=read(path),script=new URL(html.match(/src="([^"]+)/)[1],'https://newyearsky.com/'+path);
  assert.equal(script.pathname,'/enter.js');
  let dest;
- enter({pathname:'/'+path,search:'?play=1&dev=1&s=abcdefghjk',replace:href=>dest=new URL(href)},{currentScript:{src:script.href}});
+ enter({pathname:'/'+path,search:'?play=1&dev=1&lang=en&s=abcdefghjk',replace:href=>dest=new URL(href)},{currentScript:{src:script.href}});
  assert.equal(dest.pathname,'/sky.html');assert.equal(dest.searchParams.get('s'),'abcdefghjk');
  assert(!dest.searchParams.has('dev')&&!dest.searchParams.has('play'));
 }
