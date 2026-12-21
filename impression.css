@@ -217,3 +217,25 @@ html:lang(zh) .sg-choice{letter-spacing:.06em}
   .sg-page-1 .sg-picked .sg-bloom{animation:sg-confirm .11s ease-out}
   @keyframes sg-confirm{0%{transform:scale(1)}45%{transform:scale(1.08)}100%{transform:scale(1)}}
 }
+
+/* First-time visitors see the invitation and the first question together. */
+.sg-intro .sg-scene{grid-template-rows:max(32%,120px) minmax(0,1fr)}
+.sg-intro #sgTitle{width:100%;gap:6px;padding-top:2%}
+.sg-intro #sgTitle span{max-width:62%;overflow-wrap:anywhere;letter-spacing:.02em}
+.sg-intro #sgTitle span em{font-style:normal;white-space:nowrap}
+.sg-intro #sgTitle b{font-size:clamp(22px,6.7vw,29px);margin-top:5px}
+#sgGuide{font:600 clamp(12px,3.5vw,15px)/1.45 var(--song);letter-spacing:.02em;color:var(--paper);max-width:83%}
+html[lang=en] .sg-intro #sgTitle b{font-size:clamp(17px,5vw,22px)}
+@media(max-height:670px){
+ .sg-intro #sgTitle{gap:3px;padding-top:0}
+ .sg-intro #sgTitle b{margin-top:2px}
+ .sg-intro #sgTitle span{font-size:16px}
+ #sgGuide{font-size:12px}
+}
+@media(max-height:440px){
+ .sg-intro .sg-scene{grid-template-rows:85px minmax(0,1fr)}
+ .sg-intro #sgTitle{gap:1px}
+ .sg-intro #sgTitle span{font-size:13px}
+ .sg-intro #sgTitle b,html[lang=en] .sg-intro #sgTitle b{font-size:16px;margin:0}
+ #sgGuide{font-size:11px}
+}

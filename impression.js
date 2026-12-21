@@ -218,7 +218,7 @@ window.SkySigns = (() => {
     el.innerHTML=`<div class="sg-scene">
         <button type="button" id="sgRestore"></button>
         <div id="sgChapter" class="cart" aria-hidden="true"></div>
-        <h2 id="sgTitle" tabindex="-1" aria-live="polite"><span></span> <b></b></h2>
+        <h2 id="sgTitle" tabindex="-1" aria-live="polite"><span></span><small id="sgGuide" hidden></small><b></b></h2>
         ${[0,1,2].map(page).join('')}
         <div id="sgReview" hidden>
           <div class="sg-letter"><p id="sgMessage"></p><button type="button" id="sgEdit"></button></div>
@@ -388,8 +388,23 @@ window.SkySigns = (() => {
         enableSend=setTimeout(()=>{if(!busy)sendButton.disabled=false},260);
       }
       if(shown!==step){shown=step;showMotion()}
-      title.firstElementChild.textContent=slot(w.questions[step][0]);
-      title.lastElementChild.textContent=slot(w.questions[step][1]);
+      const guide=$('#sgGuide');
+      el.classList.toggle('sg-intro',first);
+      guide.hidden=!first;
+      if(first){
+        const recipient=title.firstElementChild;
+        recipient.textContent=slot(tr('给@','A firework for @'));
+        if(!en()){
+          const gift=document.createElement('em');
+          gift.textContent='送一束跨年烟花';
+          recipient.append(gift);
+        }
+        guide.textContent=tr('答三题，确认后送出 · 元旦零点揭晓','Pick 3 answers, then send. Opens at midnight in Beijing.');
+        title.lastElementChild.textContent=tr('TA 是哪种朋友？','Which feels like them?');
+      }else{
+        title.firstElementChild.textContent=slot(w.questions[step][0]);
+        title.lastElementChild.textContent=slot(w.questions[step][1]);
+      }
       $('#sgReview').hidden=!done;
       $('#sgError').hidden=true;
       if(done){

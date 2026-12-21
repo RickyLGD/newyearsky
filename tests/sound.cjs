@@ -51,7 +51,22 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  }
  for(const k of ['seal','wish','choice'])a.cue(k);
  assert.equal(starts.length,1);
- for(const k of ['cloud','nian','lantern','lamp']){
+ const random=Math.random;
+ try{
+   for(let i=0;i<5;i++){
+     Math.random=()=>(i+.5)/5;
+     ctx.currentTime+=1;
+     const t=ctx.currentTime+.01,f=1046*2**(i*2/12),n=starts.length;
+     a.cue('lamp',5-i);a.cue('lamp',5-i);await tick();
+     assert.equal(starts.length,n);
+     assert.equal(notes.length,2*(i+1));
+     const pair=notes.slice(-2);
+     assert.deepEqual(pair.map(o=>[o.type,o.hz,o.startAt,o.stopAt]),[
+       ['triangle',f,t,t+.5+.02],['sine',f*2.01,t+.01,t+.01+.35+.02]]);
+     assert.deepEqual(ramps.slice(-4),[[.06,t+.006],[.0005,t+.5],[.025,t+.01+.006],[.0005,t+.01+.35]]);
+   }
+ }finally{Math.random=random}
+ for(const k of ['cloud','nian','lantern']){
    ctx.currentTime+=1;const n=starts.length;a.cue(k,2);a.cue(k,2);await tick();assert.equal(starts.length,n+1);
  }
  for(const [i,rate] of [.84,1,1.26].entries()){
@@ -69,7 +84,7 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  assert.deepEqual(changes,before);
  assert.equal(starts.filter(x=>x[1]===1.14&&x.length===2).length,1);
  const n=starts.length;a.block(true);click();ctx.currentTime++;a.cue('lamp');await tick();
- assert.equal(notes.length,0);assert.equal(starts.length,n);assert.equal(saved,'2');assert.equal(a.enabled(),false);
+ assert.equal(notes.length,10);assert.equal(starts.length,n);assert.equal(saved,'2');assert.equal(a.enabled(),false);
  a.block(false);assert.equal(a.enabled(),true);
  document.hidden=true;events.visibilitychange();assert.equal(a.enabled(),false);
  document.hidden=false;events.visibilitychange();assert.equal(a.enabled(),true);
@@ -89,12 +104,12 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  ctx.currentTime+=.3;late.cue('lantern');
  assert.equal(rates.at(-1),.79);
  for(const kind of ['lantern','lamp','nian','cloud']){
-   const before=starts.length;
+   const before=kind==='lamp'?notes.length:starts.length;
    for(let i=0;i<8;i++){
      ctx.currentTime+=.06;
      late.cue(kind);late.cue(kind);await tick();
    }
-   assert.equal(starts.length-before,8,kind);
+   assert.equal(kind==='lamp'?(notes.length-before)/2:starts.length-before,8,kind);
  }
  console.log('Audio activation, single BGM, icon cues, mute and visibility passed');
 })();

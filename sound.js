@@ -69,9 +69,26 @@ window.installSkySound=function(getGraph){
   },true);
   window.addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
   window.addEventListener('pageshow',update);
-  // Scene taps use quiet recordings. No synthesized notification tones.
+  // Original string lights: one random pitch per tap, plus a delayed overtone.
+  function ringLamp(){
+    const t=ctx.currentTime+0.01;
+    const f=1046*Math.pow(2,(Math.floor(Math.random()*5)*2)/12);
+    function tone(hz,type,peak,duration,delay=0){
+      const osc=ctx.createOscillator(),amp=ctx.createGain(),at=t+delay;
+      osc.type=type;
+      osc.frequency.setValueAtTime(hz,at);
+      amp.gain.setValueAtTime(0,at);
+      amp.gain.linearRampToValueAtTime(peak,at+0.006);
+      amp.gain.exponentialRampToValueAtTime(0.0005,at+duration);
+      osc.connect(amp).connect(bus);
+      osc.start(at);
+      osc.stop(at+duration+0.02);
+    }
+    tone(f,'triangle',0.06,0.5);
+    tone(f*2.01,'sine',0.025,0.35,0.01);
+  }
   const effects={
-    lamp:['paper',.13,.72],lantern:['paper',.24,.79],cloud:['cloud',.27],nian:['cloud',.68],
+    lantern:['paper',.24,.79],cloud:['cloud',.27],nian:['cloud',.68],
   };
   // Decode only the tapped clip, synchronously, once. The original recording
   // and pitch are available even when the larger secondary effects are delayed.
@@ -92,7 +109,9 @@ window.installSkySound=function(getGraph){
     if(!enabled()||!ctx)return;
     const t=ctx.currentTime;
     if(kind==='launch'){uiQuietUntil=t+3.7;return}
-    if(t<uiQuietUntil || !effects[kind] || t-last<.032)return;
+    if(t<uiQuietUntil || t-last<.032)return;
+    if(kind==='lamp'){last=t;ringLamp();return}
+    if(!effects[kind])return;
     const [sample,level,speed=1]=effects[kind];
     const buffer=sampleBuffer(sample);
     if(!buffer)return;
