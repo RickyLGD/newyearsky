@@ -59,45 +59,74 @@ SkyMotion.attach(document.getElementById('frame')); // 孔明灯、流星、闪�
 // 每样东西在“套印”的两层（色块层 + 墨线层）里各有一份，用 data-id 找到两份一起动
 (() => {
   const frame = document.getElementById('frame'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Keep the print filter on the background. The animated light cores
-  // live in the aligned sprite layer so they don't repaint the whole woodblock.
-  const lights=document.createElementNS('http://www.w3.org/2000/svg','g');
-  lights.setAttribute('transform','translate(1.3 1.1)');
-  lights.setAttribute('pointer-events','none');
-  frame.querySelectorAll('.fills .lamp').forEach(lamp=>{
-    const g=lamp.cloneNode(false);g.removeAttribute('data-tap');
-    g.append(lamp.querySelector('.lamp-glow'));lights.append(g);
+  // Static plates stay in the frame for print.js. Animate one unfiltered
+  // group per lamp, with a stationary hit area independent of its swing.
+  const svg = name => document.createElementNS('http://www.w3.org/2000/svg',name);
+  const lights=svg('g'), lamps=[];
+  const lines=frame.querySelectorAll('.lines .lamp');
+  let lastFeedback=-Infinity;
+  frame.querySelectorAll('.fills .lamp').forEach((source,n)=>{
+    const lamp=source.cloneNode(false);
+    lamp.removeAttribute('data-tap');
+    const fill=svg('g'), ink=svg('g');
+    fill.setAttribute('class','fills');
+    fill.setAttribute('transform','translate(1.3 1.1)');
+    fill.setAttribute('fill','none');
+    ink.setAttribute('class','lines');
+    ink.setAttribute('fill','none');
+    const hit=source.querySelector('.hit').cloneNode();
+    hit.setAttribute('class','lamp-target');
+    hit.setAttribute('data-tap','lamp');
+    hit.setAttribute('data-n',n);
+    hit.setAttribute('pointer-events','all');
+    hit.style.cssText='touch-action:manipulation;cursor:pointer';
+    for(const part of source.children)if(!part.classList.contains('hit'))fill.append(part.cloneNode(true));
+    for(const part of lines[n].querySelectorAll('.k'))ink.append(part.cloneNode(true));
+    lamp.append(fill,ink);
+    lights.append(lamp,hit);
+    lamps.push(lamp);
+    lamp.addEventListener('animationend',e=>{
+      if(e.target!==lamp)return;
+      if(e.animationName==='lampSwing')lamp.classList.remove('swing');
+      if(e.animationName==='lampSwingS')lamp.classList.remove('swing-s');
+    });
   });
   document.querySelector('#sprites svg').prepend(lights);
-  const both = (id) => document.querySelectorAll(`#stage [data-id="${id}"]`);
-  const replay = (els, cls) => {
-    // Restart all print layers with a single layout read.
-    const repeat = els[0]?.classList.contains(cls);
-    els.forEach(e=>e.classList.remove('swing','swing-s',cls));
-    if(repeat)void els[0].getBoundingClientRect();
-    els.forEach(e=>e.classList.add(cls));
-  };
-  const echoes = new Map(), tapped = new Map();
-  frame.addEventListener('click', (e) => {
-    const t = e.target.closest && e.target.closest('[data-tap]'); if (!t) return;
-    if (!document.getElementById('cardWrap').hidden) return; // 祝福卡开着时不抢戏
-    const kind = t.dataset.tap, id = t.dataset.id;
-    if (kind === 'cloud') { window.Sky.cue('cloud'); replay(both(id), 'boing'); Sky.buzz(10); }
-    else if (kind === 'lamp') {
-      const n = +t.dataset.n;
-      clearTimeout(echoes.get(n)); echoes.delete(n);
-      tapped.set(n,performance.now());
-      window.Sky.cue('lamp',n); replay(both(id), 'swing'); Sky.buzz(8);
-      // 绳子连着：左右邻居晚一点、轻一点地跟着晃
-      [n - 1, n + 1].forEach((m, k) => {
-        if (m < 0 || m > 5) return;
-        clearTimeout(echoes.get(m));
-        echoes.set(m,setTimeout(()=>{
-          echoes.delete(m);
-          if(tapped.has(m)&&performance.now()-tapped.get(m)<1300)return;
-          replay(both('l'+m),'swing-s');
-        },120+k*30));
-      });
+  const cardOpen=()=>!document.getElementById('cardWrap')?.hidden;
+  const echoes=new Map();
+  lights.addEventListener('click',e=>{
+    const hit=e.target.closest('.lamp-target');
+    if(!hit)return;
+    e.stopPropagation();
+    if(cardOpen())return;
+    const n=+hit.dataset.n, lamp=lamps[n], now=performance.now();
+    if(now-lastFeedback>=150){
+      lastFeedback=now;
+      window.Sky.cue('lamp',n);
+      Sky.buzz(8);
+    }
+    if(still || lamp.classList.contains('swing'))return;
+    clearTimeout(echoes.get(n));echoes.delete(n);
+    lamp.classList.remove('swing-s');
+    lamp.classList.add('swing');
+    // At most one pending ripple for each neighbour, never interrupt a tap.
+    for(const m of [n-1,n+1]){
+      const neighbour=lamps[m];
+      if(!neighbour || echoes.has(m) || neighbour.matches('.swing,.swing-s'))continue;
+      echoes.set(m,setTimeout(()=>{
+        echoes.delete(m);
+        if(!document.hidden && !neighbour.matches('.swing,.swing-s'))neighbour.classList.add('swing-s');
+      },m<n?120:150));
+    }
+  });
+  frame.addEventListener('click',e=>{
+    const cloud=e.target.closest('[data-tap="cloud"]');
+    if(!cloud || cardOpen() || cloud.classList.contains('boing'))return;
+    window.Sky.cue('cloud');Sky.buzz(10);
+    if(still)return;
+    for(const part of frame.querySelectorAll('[data-id="'+cloud.dataset.id+'"]')){
+      part.classList.add('boing');
+      part.addEventListener('animationend',()=>part.classList.remove('boing'),{once:true});
     }
   });
 })();

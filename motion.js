@@ -85,6 +85,7 @@
       box.append(t);
     });
 
+    let lastLantern=-Infinity;
     LANTERNS.forEach((L) => {
       const lantern = el('lantern'), sway = el('lantern-sway'), glow = el('lantern-glow');
       lantern.style.cssText = `left:${L.x}px;top:${L.y}px;--size:${(L.size * 1.15).toFixed(1)}px;--rise:${-L.rise}px;--period:${L.period}s;--delay:${(-L.at * L.period).toFixed(1)}s;--sway:${L.sway}s;--at:${L.at}`;
@@ -93,8 +94,15 @@
       lantern.append(sway);
       box.append(lantern);
       // 点一下孔明灯：灯火一亮、往上一蹿，再慢慢落回原来的轨道
+      sway.addEventListener('animationend',e=>{
+        if(e.animationName==='lanternFlare')sway.classList.remove('flare');
+      });
       lantern.addEventListener('click', (e) => {
-        e.stopPropagation(); sway.classList.remove('flare'); void sway.offsetWidth; sway.classList.add('flare');
+        e.stopPropagation();
+        const now=performance.now();
+        if(now-lastLantern<150 || sway.classList.contains('flare'))return;
+        lastLantern=now;
+        if(!still)sway.classList.add('flare');
         window.Sky?.cue('lantern');
         window.Sky?.buzz(8);
       });
