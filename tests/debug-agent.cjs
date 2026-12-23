@@ -5,7 +5,7 @@ const {webcrypto:crypto}=require('node:crypto');
 const source=file=>fs.readFileSync(__dirname+'/../'+file,'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const id='debugsky', noop=()=>{}, base='https://example.invalid/';
-function fixture(handler,params='',data=new Map(),{blocked=false,session,language='zh'}={}){
+function fixture(handler,params='',data=new Map(),{blocked=false,session,language='zh',workshop}={}){
   let lastTimeout,restoreFromQuiz;const attempts=new Map(),gaps=[];
   const calls=[],views=[],controls={},timers=[],events=[],listeners={},polls=new Map();
   let failWrite=blocked,api,redirect,mounts=0;
@@ -17,7 +17,7 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session,languag
       querySelector:s=>el(name+s),addEventListener(type,cb){this['on'+type]=cb}};
   }
   const document={documentElement:{},getElementById:n=>n==='signs'?null:el(n),querySelectorAll:()=>[],
-    addEventListener(t,f){this[t]=f},body:{append:noop},createElement:el,execCommand:()=>false};
+    addEventListener(t,f){this[t]=f},body:{append:noop,replaceChildren:el=>controls.failure=el},createElement:el,execCommand:()=>false};
   const location={href:base+params,search:params,replace:url=>redirect=url};
   const localStorage={getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),
     setItem(k,v){if(failWrite)throw Error('QuotaExceededError');data.set(k,v)}};
@@ -41,6 +41,8 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session,languag
       const status=r.status||200;
       return {ok:status===200,status,json:async()=>r};
     }};
+  if(workshop===null)document.documentElement.dataset={rehearsal:'1'};
+  if(workshop){document.documentElement.dataset={rehearsal:'1'};env.NYS_REHEARSAL={init:noop,render:noop,...workshop};}
   env.window=env;
   if(session)env.sessionStorage={getItem:k=>session.get(k)??null,setItem:(k,v)=>session.set(k,v)};
   vm.createContext(env);
@@ -56,6 +58,36 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session,languag
 const sky=(unlocked=false)=>({id,role:'owner',owner_name:'QA',items:[],count:0,unlocked,
   now:new Date().toISOString(),unlock_at:'2026-12-31T16:00:00Z'});
 const tests={
+  async welcomeFlow(){
+    let invites=0,start;
+    const session=new Map(),workshop={invite(stage,name,seen,begin){invites++;start=()=>{seen();begin()}}};
+    const friend=()=>({...sky(),role:'friend'}),options={session,workshop};
+    const first=fixture(friend,'?s='+id,new Map(),options);
+    await tick();assert.equal(invites,1);assert.equal(first.mounts(),0);
+    start();assert.equal(first.mounts(),1);
+    const again=fixture(friend,'?s='+id,new Map(),options);
+    const draft=fixture(friend,'?s='+id,new Map([['nys.rehearsal.answers.'+id,'[2]']]),{workshop});
+    const owner=fixture(()=>sky(),'?s='+id,new Map(),{workshop});
+    const sent=fixture(()=>({...friend(),mine:{id:'x',tube:1,shape:'xin',message:'hi',signer:''}}),'?s='+id,new Map(),{workshop});
+    await tick();assert.equal(invites,1);
+    assert.equal(again.mounts(),1);assert.equal(draft.mounts(),1);
+    assert.equal(owner.mounts(),0);assert.equal(sent.mounts(),0);
+  },
+  async missingSimulator(){
+    const f=fixture(()=>assert.fail('unexpected request'),'?preview=1',new Map(),{workshop:null});
+    assert.match(f.el('failure').textContent,/重试/);
+    assert.equal(f.calls.length,0);
+    assert.equal(f.data.size,0);
+  },
+  async sampleIsolation(){
+    const data=new Map(),workshop={preview:fn=>fn==='nys_get_sky'?{...sky(),role:'friend',id:'illustrate'}:{mine:{id:'x',tube:0,shape:'ju',message:'QA',signer:''},count:1},invite:noop};
+    const f=fixture(()=>assert.fail('unexpected request'),'?preview=1',data,{workshop});
+    await tick();
+    const result=await f.api.add({msg:'QA',name:'',ink:0,shape:'ju'});
+    assert.equal(result.item.id,'x');assert.equal(f.calls.length,0);assert.equal(data.size,0);
+    const live=fixture(()=>sky(),'?preview=1&s='+id);
+    await tick();assert.equal(live.calls[0].body.p_id,id);
+  },
   async defaultChinese(){
     for(const params of ['', '?lang=en','?s='+id+'&lang=en']){
       const f=fixture(()=>({...sky(),role:'friend',lang:'en'}),params,new Map([['nys.lang','en']]),{language:'en-US'});

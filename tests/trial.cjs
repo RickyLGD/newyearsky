@@ -14,7 +14,7 @@ for (const path of ['demo/index.html','demo/woodblock.html','demo/en/index.html'
  assert.equal(dest.pathname,'/sky.html');assert.equal(dest.searchParams.get('s'),'abcdefghjk');
  assert(!dest.searchParams.has('dev')&&!dest.searchParams.has('play'));
 }
-const route=new Function('location','history','qs','lang','rehearsal',src.slice(src.indexOf('  let skyId ='),src.indexOf('  let friendKey ='))+'return [skyId,skyUrl("abcdefghjk")];');
+const route=new Function('location','history','qs','lang','rehearsal','preview',src.slice(src.indexOf('  let skyId ='),src.indexOf('  let friendKey ='))+'return [skyId,skyUrl("abcdefghjk")];');
 for (const q of ['?play=1&lang=zh','?s=ricky8sky','?s=abcdefghjk&play=1','?home=1','?dev=1']){
  let clean;
  const [id,url]=route({href:'https://newyearsky.com/'+q},{replaceState:(a,b,c)=>clean=c},new URLSearchParams(q),'zh');

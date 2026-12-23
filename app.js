@@ -7,15 +7,30 @@
 
   // ---------- 本机存储：所有键以 nys. 开头；读写失败（隐私模式等）就退回内存 ----------
   const rehearsal = document.documentElement.dataset?.rehearsal === '1';
+  const workshop = rehearsal && window.NYS_REHEARSAL;
+  const preview = workshop?.preview;
+  if (rehearsal && !preview) {
+    const request = new URLSearchParams(location.search);
+    if (request.get('preview') === '1' && !request.has('s')) {
+      // Never fall back to a stored rehearsal identity when the simulator fails to load.
+      const retry = document.createElement('button');
+      retry.textContent = '预览加载失败，点此重试';
+      retry.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#152441;color:#fff3ce;font-size:18px';
+      retry.onclick = () => location.reload();
+      document.body.replaceChildren(retry);
+      return;
+    }
+  }
   const backupPrefix = rehearsal ? 'NYST.' : 'NYS1.';
   const pre = k => (rehearsal ? 'nys.rehearsal.' : 'nys.') + k;
   const mem = new Map();
   const store = {
     get(k) {
-      if (mem.has(k)) return mem.get(k);
+      if (preview || mem.has(k)) return mem.get(k);
       try { return localStorage.getItem(pre(k)); } catch { return null; }
     },
     set(k, v) {
+      if(preview){mem.set(k,v);return true;}
       try {
         localStorage.setItem(pre(k), v);
         if (localStorage.getItem(pre(k)) === v) { mem.delete(k); return true; }
@@ -25,6 +40,7 @@
     },
     clear(k) {
       mem.delete(k);
+      if(preview)return;
       try { localStorage.removeItem(pre(k)); } catch {}
     },
   };
@@ -70,7 +86,7 @@
     if (skyId) u.searchParams.set('s', skyId);
     history.replaceState(null, '', u.pathname + u.search);
   }
-  cleanUrl();
+  if(preview)skyId='illustrate';else cleanUrl();
   const baseUrl = () => new URL(rehearsal ? 'test.html' : 'sky.html', location.href).href;
   const skyUrl = (id) => baseUrl() + '?s=' + id;
 
@@ -89,7 +105,7 @@
     if (sess.get('friend') !== friendKey) sess.set('friend', friendKey);
     return sess.get('friend') === friendKey;
   }
-  rememberFriend();
+  if(!preview)rememberFriend();
 
   // ---------- 后台 ----------
   // 两条路：先走自己域名上的转发（国内连得上），转发不存在或不通就直连 Supabase。走通的那条记在本次会话里，下次直接用。
@@ -139,6 +155,7 @@
     } catch (e) { return { retry: true }; } finally { clearTimeout(timer); }
   }
   async function rpc(fn, body, budgetMs) {
+    if (preview) return preview(fn,body);
     if (CFG.mock) return { error: 'network' };
     const start = route, deadline = budgetMs ? Date.now()+budgetMs : Infinity;
     for (let k = 0; k < ROUTES.length; k++) {
@@ -272,11 +289,11 @@
       const friendBtn = [...(o.owner || '')].length <= (lang === 'en' ? 8 : 5) ? t('btnFriend', { owner: o.owner }) : t('btnFriendShort');
       set('mainBtn', esc(loading ? t('btnLoading') : failed ? t('btnRetry') : landing ? t('btnCreate')
         : owner ? (unsealing ? t('btnUnsealing') : o.armed ? t(o.arming ? 'btnArming' : 'btnHold') : o.busy && o.card ? t('btnCard') : o.busy ? t('btnBusy') : left > 0 ? t('btnNext') : o.after && o.n ? t('btnFinale') : t('btnInvite'))
-        : o.depositing ? t('sending') : o.mine ? t('btnMine') : friendBtn));
+        : o.depositing ? t('sending') : o.mine ? (preview ? (lang==='zh'?'再做一束烟花':'Make another') : t('btnMine')) : friendBtn));
       const mb = document.getElementById('mainBtn'); mb.disabled=!!o.depositing; mb.classList.toggle('is-wait', o.depositing || loading || unsealing || (owner && !!o.busy)); mb.classList.toggle('is-hold', owner && !!o.armed);
     },
     async add(d) {
-      if (!rememberFriend()) return { error: 'friend_storage' };
+      if (!preview && !rememberFriend()) return { error: 'friend_storage' };
       // The locked API exposes tube and shape. For generated messages, use independent
       // wrapping until the words are unlocked. Manual designs retain their own artwork.
       const answers=SkySigns.read(d.msg);
@@ -306,7 +323,7 @@
       if (d.name) store.set('signer', d.name); // 以后自己开夜空时，昵称框先填上这个署名
       track('firework_sent', { sky_id: skyId, ...(answers.length ? {} : {tube:d.ink,shape:d.shape}), has_message: !!(d.msg && d.msg.trim()), signed: !!d.name, sky_count: r.count });
       return { item: toItem(r.mine, true), count: r.count,
-        notice: storedFriend() === friendKey ? null : t('sentSessionOnly') };
+        notice: preview ? (lang==='zh'?'预览完成，未实际发送':'Preview only. Nothing sent.') : storedFriend() === friendKey ? null : t('sentSessionOnly') };
     },
     // 记“已放”：先记在本机账本里（放过的筒永远是“已放”），再告诉服务器；失败了下次刷新时再补
     opened(it) {
@@ -327,7 +344,7 @@
         return false;
       }
       if (st.items.some((x) => x.mine && x.landing)) return false; // 筒还在往仓库里飞
-      if (st.items.some((x) => x.mine)) { goMySky(); return false; }
+      if (st.items.some((x) => x.mine)) { if(preview)location.reload();else goMySky(); return false; }
       track('firework_panel_open', { sky_id: skyId }); // 朋友点了“给 TA 放一支”：和 firework_sent 相比，就是朋友这一步的转化率
       openSigns(); return false;
     },
@@ -466,7 +483,8 @@
       track('sky_view', { role: app.mode, unlocked: !!r.unlocked, count: r.count || 0, already_sent: !!r.mine, load_ms: t1 - t0, just_made: justMade });
     }
     if (window.SkyMotion && SkyMotion.setLively) SkyMotion.setLively(app.mode === 'friend' && r.unlocked);
-    if (firstLoad && app.mode==='friend' && !r.mine) openSigns();
+    if (workshop && (r.mine || r.role!=='friend')) $('welcomeSky')?.dismiss?.();
+    if (firstLoad && app.mode==='friend' && !r.mine) openSigns(true);
 
     if (firstLoad && !justMade) stampCart(); // 打开链接：数据到了，题签像开好夜空时那样盖章落下
     if (r.unlocked && !store.get('cheer.' + skyId)) {
@@ -529,14 +547,20 @@
       a.onfinish = a.oncancel = () => s.remove();
     }, 2780);
   }
-  function openSigns(){
+  function openSigns(onArrival=false){
     if($('signs') || !app.data) return;
     if(T.draft.get()?.msg){sky.openSheet();return;}
     let initial=[];
     try{initial=JSON.parse(store.get('answers.'+skyId)||'[]')}catch{}
     if(!Array.isArray(initial)||initial.length>3||initial.some(i=>!Number.isInteger(i)||i<0||i>5))initial=[];
+    if(onArrival && workshop && !initial.length && (preview||!sess.get('welcomed.'+skyId))){
+      workshop.invite(stage,app.data.owner_name,()=>{
+        if(!preview)sess.set('welcomed.'+skyId,'1');
+      },()=>openSigns(),()=>privatePanel(false));
+      return;
+    }
     track('sign_open');
-    SkySigns.mount({owner:app.data.owner_name,track,initial,restore:()=>privatePanel(false),
+    SkySigns.mount({owner:app.data.owner_name,track,initial,workshop,restore:preview?null:()=>privatePanel(false),
       save:a=>store.set('answers.'+skyId,JSON.stringify(a)),
       submit:sky.sendSign,manual:sky.customize,close:()=>{sky.tick();$('mainBtn').focus({preventScroll:true})}});
   }
@@ -768,6 +792,7 @@
   function applyLang() {
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
     $('langBtn').textContent = t('langBtn');
+    $('welcomeSky')?.relabel?.();
     $('signs')?.relabel();
     T.inks.forEach((k, i) => (k.name = t('inks')[i]));
     document.querySelectorAll('[data-t]').forEach((el) => (el.textContent = t(el.dataset.t)));

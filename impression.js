@@ -202,7 +202,7 @@ window.SkySigns = (() => {
     if(step===1)return `<span class="sg-bloom" aria-hidden="true"><img alt="" decoding="async" data-bloom="${i}"><canvas width="224" height="224"></canvas></span>`;
     return `<span class="sg-print" aria-hidden="true" style='${still(i+(step===2?6:0))}'></span>`;
   }
-  function mount({owner,submit,manual,track,close,restore,initial=[],save}){
+  function mount({owner,submit,manual,track,close,restore,workshop,initial=[],save}){
     const stage=document.getElementById('stage');
     const el=document.createElement('section');
     el.id='signs';
@@ -353,7 +353,7 @@ window.SkySigns = (() => {
       const w=words();
       tabs.forEach((tab,k)=>{
         tab.querySelector('b').textContent=w.steps[k];
-        pages[k].querySelectorAll('.sg-choice').forEach((b,i)=>b.lastElementChild.textContent=copy[lang()][k][i]);
+        pages[k].querySelectorAll('.sg-choice').forEach((b,i)=>b.querySelector(".sg-label").textContent=copy[lang()][k][i]);
       });
       $('#sgRestore').textContent=tr('找回夜空','Restore');
       $('#sgExit').textContent=w.exit;
@@ -426,6 +426,7 @@ window.SkySigns = (() => {
       }
       preview.hidden=motif==null||!done;
 
+      if(workshop)workshop.decorate({el,stage,step,answers,owner,tubes,images,focus});
       if(focus&&el.matches(':focus-within'))title.focus({preventScroll:true});
     }
     function jump(k){
