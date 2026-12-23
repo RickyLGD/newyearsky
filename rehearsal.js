@@ -74,7 +74,7 @@
       heading.lastElementChild.textContent=tr(['TA 是哪种朋友？','送 TA 什么好运？','下次一起做什么？'][step],
         ['What are they like?','What do you wish them?','Next time together?'][step]);
       guide.hidden=false;
-      guide.textContent=tr(['点选一个印象，配上对应的烟花筒','点选一朵烟花，TA 点燃时就会看到它','选一个约定，自动写进祝福信'][step],
+      guide.textContent=tr(['选个印象，配上对应的烟花筒','选朵烟花，TA 点燃时就能看到','选一个约定，自动写进祝福信'][step],
         ['Your choice sets the tube design.','This is the burst they’ll see.','Your plan becomes the last line of the note.'][step]);
     }else{
       heading.firstElementChild.textContent=tr('送给 '+owner,'For '+owner);
