@@ -289,6 +289,8 @@ window.SkySigns = (() => {
     }
     // A short opening ripple, then a single new flower at a time.
     function startFlower(node,i){
+      // Keep every workshop choice visible while comparing the six finished bursts.
+      if(workshop)return;
       const img=node.querySelector('img');
       if(node.running||!img.complete||!img.naturalWidth||step!==1||choosing||document.hidden||littleMotion.matches||!el.isConnected)return;
       node.running=true;
@@ -310,7 +312,7 @@ window.SkySigns = (() => {
     const title=$('#sgTitle');
     title.classList.toggle('long-name',[...owner].length>7);
     const original=i=>`fw/${images[i]}.png`;
-    const thumb=dense?original:i=>`fw/${images[i]}.webp`;
+    const thumb=dense&&!workshop?original:i=>`fw/${images[i]}.webp`;
     const warmWishes=()=>{
       if(!el.isConnected)return;
       pages[1].querySelectorAll('[data-bloom]:not([src])').forEach(img=>{
@@ -442,7 +444,7 @@ window.SkySigns = (() => {
       busy=true;
       const b=$('#sgSend');
       b.disabled=true;b.textContent=words().sending;
-      const rect=tube.getBoundingClientRect();
+      const rect=(workshop && $('.letter-tube') || tube).getBoundingClientRect();
       $('#sgError').hidden=true;
       const slow=setTimeout(()=>{b.textContent=tr('还在送，稍等一下','Still sending…')},3000);
       let err;
