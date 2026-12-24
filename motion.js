@@ -13,8 +13,8 @@
   const LANTERNS = [
     { x: 60, y: 500, size: 25, rise: 232, period: 40, at: 0.42, sway: 4.6 },
     { x: 244, y: 494, size: 19, rise: 300, period: 52, at: 0.16, sway: 5.4 },
-    { x: 170, y: 506, size: 14, rise: 316, period: 63, at: 0.63, sway: 6.3 },
-    { x: 118, y: 498, size: 17, rise: 290, period: 57, at: 0.86, sway: 5.1 },
+    { x: 170, y: 506, size: 14, rise: 250, period: 63, at: 0.63, sway: 6.3 },
+    { x: 118, y: 498, size: 17, rise: 262, period: 57, at: 0.28, sway: 5.1 },
   ];
   const TWINKLES = [[146, 291], [205, 244], [86, 378], [237, 330], [173, 430], [305, 392], [40, 300], [268, 452]];
 

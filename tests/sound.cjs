@@ -34,9 +34,7 @@ const press=(selector)=>{
 const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}});
 (async()=>{
  const a=install();click(false);a.cue('lamp',1);await tick();assert.equal(graphs,0);
- for(const selector of ['a','#sky-print','#sgInvite','#sgReport','#sgBack','#langBtn','.sg-choice','.shape-sw','.ink-sw','#sgSend'])press(selector);
- await tick();assert.equal(graphs,0);
- press('#mainBtn');await tick();assert.deepEqual(starts,[[0,1.14]]);
+ press('#makeSky');await tick();assert.deepEqual(starts,[[0,1.14]]);
  for(const selector of ['button:not(:disabled)','#mainBtn','#sgInvite','#sgBack','#copyMini','#sgSend','#cardClose','#sgReport','#sky-print','a']){
    ctx.currentTime+=.3;press(selector);await tick();
    assert.equal(starts.length,1,selector);assert.equal(notes.length,0,selector);
@@ -94,7 +92,7 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
  const firstInstall=install();await tick();assert.equal(starts.length,0);
  const first={dataset:{ans:'0'},matches:s=>s==='.sg-choice',closest:()=>null};
  events.click({isTrusted:true,target:{closest:s=>s.includes('.sg-choice')?first:null}});firstInstall.cue('choice');await tick();
- assert.equal(starts.length,0);press('#mainBtn');await tick();assert.equal(starts.length,1);
+ assert.equal(starts.length,1);press('#mainBtn');await tick();assert.equal(starts.length,1);
  assert(starts.some(x=>x[1]===1.14));
  delete window.skyEffects;
  starts.length=0;
@@ -111,5 +109,10 @@ const click=(isTrusted=true)=>events.click({isTrusted,target:{closest:()=>null}}
    }
    assert.equal(kind==='lamp'?(notes.length-before)/2:starts.length-before,8,kind);
  }
+ // WeChat can begin without a tap, and a later tap must not add a second track.
+ starts.length=0;
+ window.WeixinJSBridge={invoke:(name,_,done)=>{assert.equal(name,'getNetworkType');done()}};
+ install();await tick();assert.equal(starts.length,1);click();await tick();assert.equal(starts.length,1);
+ starts.length=0;location.search='?mute=1';install();await tick();assert.equal(starts.length,0);
  console.log('Audio activation, single BGM, icon cues, mute and visibility passed');
 })();

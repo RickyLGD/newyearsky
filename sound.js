@@ -63,9 +63,7 @@ window.installSkySound=function(getGraph){
   }
   document.addEventListener('visibilitychange',update);
   document.addEventListener('keydown',e=>{
-    if(e.isTrusted&&!blocked&&!e.repeat&&(e.key==='Enter'||e.key===' ')&&e.target.matches?.('.nian')){
-      active=true;wake();
-    }
+    if(!e.repeat&&(e.key==='Enter'||e.key===' '))begin(e);
   },true);
   window.addEventListener('pagehide',()=>{if(ctx)ctx.suspend().catch(()=>{})});
   window.addEventListener('pageshow',update);
@@ -125,14 +123,20 @@ window.installSkySound=function(getGraph){
     amp.gain.linearRampToValueAtTime(0,t+duration);
     src.connect(amp);amp.connect(bus);src.start(t);
   }
-  document.addEventListener('click',e=>{
-    // Only interacting with the sky can start music. Transitions, forms,
-    // posters, sharing and downloading must not wake the audio context.
-    if(!e.isTrusted||blocked||e.target.closest('#sky-print,a,.sheet-wrap,.card-wrap,#signs'))return;
-    const target=e.target.closest('#mainBtn,.dp,.tube,.nian,.lantern,[data-tap]');
-    if(!target||target.disabled)return;
+  // Music plays throughout, so the first tap anywhere starts it: the invitation,
+  // the questions, a sheet or the sky. Later taps recover it if iOS paused it.
+  function begin(e){
+    if(!e.isTrusted||blocked)return;
     active=true;
     wake();
-  },true);
+  }
+  for(const type of ['click','touchend'])document.addEventListener(type,begin,{capture:true,passive:true});
+  // WeChat allows sound without a tap once its bridge answers.
+  function fromWeChat(){
+    if(blocked)return;
+    try{window.WeixinJSBridge.invoke('getNetworkType',{},()=>{if(!blocked){active=true;wake()}})}catch{}
+  }
+  if(window.WeixinJSBridge)fromWeChat();
+  else document.addEventListener('WeixinJSBridgeReady',fromWeChat,{once:true});
   return {cue,enabled,block(v){blocked=forced||v;update()}};
 };

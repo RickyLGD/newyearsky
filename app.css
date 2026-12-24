@@ -252,3 +252,7 @@ html[lang="en"] .card-wrap.finale { padding-bottom: calc(196px + var(--sb)); } /
 #sgRestore { position:absolute; top:0; right:0; min-height:40px; padding:0 4px; background:none; border:0; color:var(--paper); font:600 12px var(--song); text-shadow:1px 1px var(--navy); }
 #copyPrivate[hidden] { display:none; }
 #backupSky { color:var(--red); font-weight:700; }
+
+/* WeChat's own text size setting would enlarge the type but not the drawing. */
+body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
+.cart.plain { font-family: "Songti SC", "PingFang SC", "Noto Serif CJK SC", sans-serif !important; }

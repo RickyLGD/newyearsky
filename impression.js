@@ -81,13 +81,29 @@ window.SkySigns = (() => {
     return best;
   }
   function read(msg){return parse(msg).answers}
+  // The server keeps 60 characters. When a friend's own words would not fit after a
+  // long letter, send the three answers as numbers and write them out on opening.
+  // Never reorder the answers: sealed letters point at them by position.
+  function seal(msg){
+    const whole=msg+' ✧';
+    if([...whole].length<=60)return whole;
+    const a=read(msg),lang=['zh','en'].find(l=>a.length===3&&msg.startsWith(phrase(a,l)));
+    return lang?'✧'+lang+a.join('')+' '+msg.slice(phrase(a,lang).length).trim()+' ✧':whole;
+  }
+  function expand(f){
+    const m=/^✧(zh|en)([0-5])([0-5])([0-5]) (.+)$/.exec(f.message||'');
+    if(!m)return f;
+    return {...f,message:phrase([+m[2],+m[3],+m[4]],m[1])+(m[1]==='en'?' ':'')+m[5]};
+  }
   // Keep V3 envelopes readable. The V4 tube follows the first choice.
   function unseal(f){
+    f=expand(f);
     const a=read(f.message||'');
     if(!a.length)return {...f,bloom:null};
     const motif=a[1]??a[0];
     const exact=suffix=>lexicons.some(({lang,old})=>phrase(a,lang,old)+suffix===f.message);
-    const current=a.length===3&&exact(' ✧');
+    // Three complete answers may be followed by a friend's own few words.
+    const current=a.length===3&&f.message.endsWith(' ✧')&&lexicons.some(({lang,old})=>f.message.startsWith(phrase(a,lang,old)));
     if(current||exact(' ✦')){
       const tube=(current?a[0]:(a[2]??a[0]))%5;
       return {...f,message:f.message.slice(0,-2),tube,shape:shapes[motif],bloom:images[motif]};
@@ -202,6 +218,16 @@ window.SkySigns = (() => {
     if(step===1)return `<span class="sg-bloom" aria-hidden="true"><img alt="" decoding="async" data-bloom="${i}"><canvas width="224" height="224"></canvas></span>`;
     return `<span class="sg-print" aria-hidden="true" style='${still(i+(step===2?6:0))}'></span>`;
   }
+  // Short on purpose: five characters with Chinese in it, otherwise three words.
+  const hasHan=text=>/[\u3400-\u9fff\uf900-\ufaff]/.test(text);
+  function short(value,limit){
+    const text=value.replace(/^\s+/,'').replace(/\s+/g,' ');
+    const kept=hasHan(text)?[...text].slice(0,5):[...text.split(' ').slice(0,3).join(' ')];
+    return kept.slice(0,limit).join('');
+  }
+  // The server accepts at most 12 characters for a name.
+  const shortName=value=>short(value,12);
+  const shortNote=value=>short(value,24);
   function mount({owner,submit,manual,track,close,restore,workshop,initial=[],save}){
     const stage=document.getElementById('stage');
     const el=document.createElement('section');
@@ -221,7 +247,7 @@ window.SkySigns = (() => {
         <h2 id="sgTitle" tabindex="-1" aria-live="polite"><span></span><small id="sgGuide" hidden></small><b></b></h2>
         ${[0,1,2].map(page).join('')}
         <div id="sgReview" hidden>
-          <div class="sg-letter"><p id="sgMessage"></p><button type="button" id="sgEdit"></button></div>
+          <div class="sg-letter"><p id="sgMessage"></p><p id="sgAdded" hidden></p><button type="button" id="sgEdit"></button></div>
           <button type="button" id="sgSend" class="btn"></button>
         </div>
       </div>
@@ -289,8 +315,6 @@ window.SkySigns = (() => {
     }
     // A short opening ripple, then a single new flower at a time.
     function startFlower(node,i){
-      // Keep every workshop choice visible while comparing the six finished bursts.
-      if(workshop)return;
       const img=node.querySelector('img');
       if(node.running||!img.complete||!img.naturalWidth||step!==1||choosing||document.hidden||littleMotion.matches||!el.isConnected)return;
       node.running=true;
@@ -312,7 +336,7 @@ window.SkySigns = (() => {
     const title=$('#sgTitle');
     title.classList.toggle('long-name',[...owner].length>7);
     const original=i=>`fw/${images[i]}.png`;
-    const thumb=dense&&!workshop?original:i=>`fw/${images[i]}.webp`;
+    const thumb=dense?original:i=>`fw/${images[i]}.webp`;
     const warmWishes=()=>{
       if(!el.isConnected)return;
       pages[1].querySelectorAll('[data-bloom]:not([src])').forEach(img=>{
@@ -351,6 +375,86 @@ window.SkySigns = (() => {
       fitScene();
       close();
     }
+    // Extras: a few words and a name. Both are optional and start out empty.
+    let ownWords='',ownName='';
+    const base=()=>phrase(answers,lang());
+    const extras=()=>shortNote(ownWords).trim();
+    const signer=()=>workshop?ownName:'';
+    function showExtras(){
+      if(!workshop||answers.length<3)return;
+      const line=extras(),added=$('#sgAdded');
+      added.hidden=!line&&!ownName;
+      added.replaceChildren();
+      if(line){const q=document.createElement('span');q.textContent=line;added.append(q)}
+      workshop.printable(line+ownName).then(ok=>added.classList.toggle('plain',!ok));
+      if(ownName){const by=document.createElement('b');by.textContent='— '+ownName;added.append(by)}
+      $('#sgEdit').textContent=line||ownName?tr('改一改','Change'):tr('添句话或署名（选填）','Add words or a name (optional)');
+    }
+    const panel=workshop?document.createElement('form'):null;
+    if(panel){
+      panel.id='sgExtras';panel.hidden=true;panel.noValidate=true;
+      panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');
+      panel.setAttribute('aria-labelledby','sgExtrasTitle');
+      const box=k=>`<label><span><b></b><i></i><output></output></span><input id="${k}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>`;
+      panel.innerHTML=`<div class="sg-sheet"><h3 id="sgExtrasTitle" tabindex="-1"></h3>
+        <button type="button" id="sgExtrasClose">✕</button>
+        ${box('sgWords')}${box('sgName')}<p></p>
+        <button type="submit" class="btn" id="sgExtrasDone"></button></div>`;
+      el.append(panel);
+      const fields=[$('#sgWords'),$('#sgName')];
+      const count=field=>{
+        const text=field.value.trim(),han=hasHan(text)||(!text&&!en());
+        const n=!text?0:han?[...text].length:text.split(/\s+/).length;
+        field.parentElement.querySelector('output').textContent=n+'/'+(han?5:3);
+      };
+      const trim=field=>{
+        const v=field.id==='sgName'?shortName(field.value):shortNote(field.value);
+        if(v!==field.value)field.value=v;
+        count(field);
+      };
+      fields.forEach(field=>{
+        // Pinyin input holds more letters than the words it becomes, so wait for it.
+        field.addEventListener('input',e=>{if(!e.isComposing)trim(field)});
+        field.addEventListener('compositionend',()=>trim(field));
+      });
+      panel.open=()=>{
+        [fields[0].value,fields[1].value]=[ownWords,ownName];
+        fields.forEach(trim);panel.hidden=false;
+        el.querySelectorAll('.sg-scene,.sg-foot').forEach(x=>x.inert=true);
+        $('#sgExtrasTitle').focus({preventScroll:true});
+      };
+      panel.shut=()=>{
+        if(panel.hidden)return;
+        panel.hidden=true;
+        el.querySelectorAll('.sg-scene,.sg-foot').forEach(x=>x.inert=false);
+        $('#sgEdit').focus({preventScroll:true});
+      };
+      panel.onsubmit=e=>{
+        e.preventDefault();
+        fields.forEach(trim);
+        ownWords=fields[0].value.trim();ownName=fields[1].value.trim();
+        document.activeElement?.blur?.();
+        panel.shut();showExtras();sendLabel();
+      };
+      panel.addEventListener('click',e=>{if(e.target===panel)panel.shut()});
+    }
+    function labelExtras(){
+      const set=(id,title)=>{
+        const span=$(id).parentElement.firstElementChild;
+        span.children[0].textContent=title;span.children[1].textContent=tr('选填','optional');
+      };
+      $('#sgExtrasTitle').textContent=tr('添一笔','Add a touch');
+      $('#sgExtrasClose').setAttribute('aria-label',tr('收起','Close'));
+      set('#sgWords',tr('一句话','A few words'));set('#sgName',tr('署名','Your name'));
+      $('#sgWords').placeholder=tr('五个字以内','Up to 3 words');
+      $('#sgName').placeholder=tr('五个字以内','Up to 3 words');
+      panel.querySelector('p').textContent=tr('不署名，就匿名送出。','No name? It goes anonymously.');
+      $('#sgExtrasDone').textContent=tr('写好了','Done');
+    }
+    function sendLabel(){
+      if(window.NYS_REHEARSAL?.preview){$('#sgSend').textContent=tr('模拟送出烟花','Simulate sending');return}
+      $('#sgSend').textContent=signer()?tr('署名送出烟花','Sign and send'):words().anonymous;
+    }
     function label(){
       const w=words();
       tabs.forEach((tab,k)=>{
@@ -360,6 +464,7 @@ window.SkySigns = (() => {
       $('#sgRestore').textContent=tr('找回夜空','Restore');
       $('#sgExit').textContent=w.exit;
       $('#sgEdit').textContent=w.extra;
+      if(workshop){labelExtras();showExtras();}
     }
     function draw(focus=true){
       const w=words(), done=step===3;
@@ -368,7 +473,7 @@ window.SkySigns = (() => {
       const first=step===0&&!editing;
       $('#sgBack').hidden=first;
       $('#sgExit').hidden=!first;
-      $('#sgRestore').hidden=!first || !restore;
+      $('#sgRestore').hidden=!first || !restore || !!workshop;
       $('#sgBack').textContent=editing?tr('返回','Return'):w.back;
       stage.classList.toggle('sg-ready',done);
       $('#sgChapter').textContent=w.chapters[step];
@@ -413,7 +518,7 @@ window.SkySigns = (() => {
         const msg=phrase(answers,lang());
         badge.style.cssText=still(6+answers[2]);
         $('#sgMessage').textContent=en()?msg:msg.replace(/([。！])(?=.)/g,'$1\n');
-        $('#sgSend').textContent=w.anonymous;
+        showExtras();sendLabel();
       }else{
         [...pages[step].children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===answers[step])));
       }
@@ -437,14 +542,15 @@ window.SkySigns = (() => {
       step=k;draw();
     }
     function draft(){
-      return {msg:phrase(answers,lang()),ink:answers[0]%5,shape:shapes[answers[1]],name:'',generated:true};
+      const line=workshop?extras():'';
+      return {msg:base()+(line?(en()?' ':'')+line:''),ink:answers[0]%5,shape:shapes[answers[1]],name:signer(),generated:true};
     }
     async function send(){
       if(step!==3||answers.length!==3||busy)return;
       busy=true;
       const b=$('#sgSend');
       b.disabled=true;b.textContent=words().sending;
-      const rect=(workshop && $('.letter-tube') || tube).getBoundingClientRect();
+      const rect=(tube.offsetHeight?tube:$('.letter-tube')||tube).getBoundingClientRect();
       $('#sgError').hidden=true;
       const slow=setTimeout(()=>{b.textContent=tr('还在送，稍等一下','Still sending…')},3000);
       let err;
@@ -454,6 +560,80 @@ window.SkySigns = (() => {
       if(!err){save([]);track('sign_sent',{steps:3});leave();return;}
       busy=false;b.disabled=false;b.textContent=words().retry;
       $('#sgError').textContent=err;$('#sgError').hidden=false;
+    }
+    // The answers change one real scene: the tube drops onto the stand, the chosen
+    // firework leaves that tube and opens large, then the plan is written on the letter.
+    function landTube(){
+      const at=tube.getBoundingClientRect();
+      if(!at.height)return;
+      tube.animate?.([
+        {transform:`translate(-50%,${-at.height*2.6}px) rotate(-9deg)`,opacity:0,easing:'cubic-bezier(.5,0,.9,.6)'},
+        {transform:`translate(-50%,${-at.height*1.9}px) rotate(-7deg)`,opacity:1,offset:.2,easing:'cubic-bezier(.5,0,.9,.6)'},
+        {transform:'translate(-50%,0) scale(1.09,.9)',offset:.66},
+        {transform:'translate(-50%,-7%) scale(.98,1.02)',offset:.82},
+        {transform:'translate(-50%,0)'}
+      ],{duration:560});
+    }
+    function launchWish(i,done){
+      const home=el.getBoundingClientRect(),sky=document.getElementById('frame').getBoundingClientRect();
+      const at=tube.getBoundingClientRect();
+      const x=sky.left+sky.width/2-home.left;
+      const from=(at.height?at.top:sky.bottom-20)-home.top;
+      const size=Math.min(sky.width*.88,sky.height*.56);
+      const top=sky.top-home.top+sky.height*.36;
+      const show=document.createElement('div');
+      show.className='sg-launch';show.setAttribute('aria-hidden','true');
+      show.innerHTML='<i class="sg-rocket"></i><span class="sg-bloom"><img alt=""><canvas width="224" height="224"></canvas></span>';
+      const [rocket,flower]=show.children,img=flower.firstElementChild;
+      // The choice card's picture is small. Swap in the full one if it arrives in time.
+      const full=new Image();full.alt='';if(!compact)full.src=original(i);
+      flower.style.cssText=`left:${x-size/2}px;top:${top-size/2}px;width:${size}px;height:${size}px`;
+      rocket.style.cssText=`left:${x}px;top:${from}px`;
+      img.dataset.bloom=i;img.style.opacity='0';img.src=thumb(i);
+      let over=false;
+      const finish=()=>{
+        if(over)return;over=true;
+        flower.stopBurst?.();show.remove();delete el.dataset.launching;
+        done();
+      };
+      const born=performance.now();
+      const fade=()=>{
+        if(over||show.classList.contains('sg-leaving'))return;
+        show.classList.add('sg-leaving');setTimeout(finish,220);
+      };
+      show.onclick=()=>{if(performance.now()-born>350)fade()};
+      el.append(show);el.dataset.launching='1';
+      tube.animate?.([{transform:'translate(-50%,0)'},{transform:'translate(-50%,0) scale(1.1,.88)',offset:.35},{transform:'translate(-50%,-5%) scale(.97,1.04)',offset:.6},{transform:'translate(-50%,0)'}],{duration:300});
+      const climb=top-from;
+      rocket.animate?.([
+        {transform:'translate(-50%,0) scaleY(.3)',opacity:0},
+        {transform:`translate(-50%,${climb*.12}px) scaleY(1)`,opacity:1,offset:.14},
+        {transform:`translate(-50%,${climb*.9}px) scaleY(.8)`,opacity:1,offset:.86},
+        {transform:`translate(-50%,${climb}px) scaleY(.2)`,opacity:0}
+      ],{duration:620,delay:130,easing:'cubic-bezier(.2,.7,.5,1)',fill:'both'});
+      setTimeout(()=>{
+        if(over)return;
+        if(full.complete&&full.naturalWidth){full.dataset.bloom=i;img.replaceWith(full)}
+        flower.firstElementChild.style.opacity='';
+        bloom(flower,.5);
+      },720);
+      setTimeout(fade,2080);
+    }
+    function writePlan(){
+      const p=$('#sgMessage'),text=p.textContent;
+      const plan=phrase(answers,lang()).length-phrase(answers.slice(0,2),lang()).length;
+      const parts=en()?text.slice(-plan).match(/\s*\S+/g):[...text.slice(-plan)];
+      p.textContent=text.slice(0,-plan);
+      const pace=en()?130:62;
+      parts.forEach((part,i)=>{
+        const s=document.createElement('span');
+        s.className='sg-ink';s.textContent=part;s.style.animationDelay=260+i*pace+'ms';
+        p.append(s);
+      });
+      const end=260+parts.length*pace;
+      badge.animate?.([{transform:'scale(1.5) rotate(12deg)',opacity:0},{transform:'scale(.94) rotate(4deg)',opacity:1,offset:.7},{transform:'rotate(5deg)',opacity:1}],{duration:260,delay:end,fill:'backwards',easing:'ease-out'});
+      // Plain text again once written, for screen readers and copying.
+      setTimeout(()=>{if(p.querySelector('.sg-ink')&&p.textContent===text)p.textContent=text},end+240);
     }
     let lastPick;
     el.onclick=e=>{
@@ -477,11 +657,16 @@ window.SkySigns = (() => {
           if(!el.isConnected)return;
           b.classList.remove('sg-picked');choosing=false;delete el.dataset.picking;editing=false;
           step=next;draw();
+          if(workshop&&!littleMotion.matches){
+            if(k===0)landTube();
+            if(k===2)writePlan();
+          }
         };
         if(littleMotion.matches){advance();return;}
         choosing=true;el.dataset.picking='1';b.classList.add('sg-picked');
         // Preserve the flower's current size instead of shrinking it to zero on touch.
         if(k===1)stopShow();
+        if(k===1&&workshop){launchWish(answers[1],advance);return;}
         setTimeout(advance,k===1?110:85);
         return;
       }
@@ -489,11 +674,16 @@ window.SkySigns = (() => {
       else if(b.id==='sgExit')leave();
       else if(b.id==='sgBack')jump(editing?3:step-1);
       else if(b.id==='sgSend')send();
+      else if(b.id==='sgExtrasClose')panel.shut();
+      else if(b.id==='sgEdit'&&workshop)panel.open();
       else if(b.id==='sgEdit'){const d=draft();leave();manual(d);}
     };
-    el.onkeydown=e=>{if(e.key==='Escape'&&!busy&&!choosing)leave()};
+    el.onkeydown=e=>{
+      if(e.key!=='Escape'||busy||choosing)return;
+      if(panel&&!panel.hidden)panel.shut();else leave();
+    };
     el.relabel=()=>{label();draw(false);};
     label();draw(false);
   }
-  return {mount,copy,phrase,read,unseal,results,images,shapes};
+  return {mount,shortName,shortNote,seal,copy,phrase,read,unseal,results,images,shapes};
 })();

@@ -35,7 +35,7 @@ card.openCard(0);assert.equal(timers.size,0);
 f.out=1;card.openCard(0);assert.deepEqual(opened,[0]);
 const pick=new Function('env',`
  const {performance,draw,answers}=env;
- const el={isConnected:true,dataset:{}},pages=Array(3).fill({contains:()=>true}),littleMotion={matches:true},window={};
+ const el={isConnected:true,dataset:{}},pages=Array(3).fill({contains:()=>true}),littleMotion={matches:true},window={},workshop=null;
  const save=()=>{},track=()=>{};
  let step=0,busy=false,choosing=false,editing=false;
  ${section(quiz,'    let lastPick;', '    el.onkeydown=')}

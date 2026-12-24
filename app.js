@@ -263,6 +263,8 @@
       const newYear = o.after || o.zero, unsealing = o.zero && !o.after && o.view === 'owner' && !landing;
       const cartTxt = landing ? t('siteTitle') : t('cart', { owner: o.owner });
       set('cart', esc(cartTxt));
+      // A rare character in a name would switch faces halfway down the banner.
+      window.NYS_WORKSHOP?.printable(cartTxt).then(ok=>document.getElementById('cart').classList.toggle('plain',!ok));
       const cart=document.getElementById('cart'),len=[...cartTxt].length>13?'xl':[...cartTxt].length>9?'l':'';
       if(cart.dataset.len!==len)cart.dataset.len=len;
       const tip = loading ? esc(t('tipLoading')) : landing || o.view !== 'owner' ? ''
@@ -301,7 +303,7 @@
       const wrapped=answers.length && (d.generated ||
         (d.shape===SkySigns.shapes[answers[1]??answers[0]] && d.ink===answers[0]%5 &&
         ['zh','en'].some(l=>SkySigns.phrase(answers,l)===d.msg)));
-      const body = { p_id: skyId, p_friend_key: friendKey, p_tube: wrapped?Math.floor(Math.random()*5):d.ink, p_shape: wrapped?['ju','xin','xing'][Math.floor(Math.random()*3)]:d.shape, p_message: wrapped?d.msg+(answers.length===3?" ✧":" ✦"):d.msg, p_signer: d.name };
+      const body = { p_id: skyId, p_friend_key: friendKey, p_tube: wrapped?Math.floor(Math.random()*5):d.ink, p_shape: wrapped?['ju','xin','xing'][Math.floor(Math.random()*3)]:d.shape, p_message: wrapped?(answers.length===3?SkySigns.seal(d.msg):d.msg+" ✦"):d.msg, p_signer: d.name };
       // Keep a full 3.5s opportunity on each path. If one fails quickly,
       // the other can use its remaining time. Never race two writes.
       const budget=7000;
@@ -626,6 +628,17 @@
     sky.closeSheet(); openSigns();
   };
   const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+  // Android WeChat scales text through its bridge; iOS is handled in app.css.
+  function plainTextSize() {
+    try {
+      const reset = () => WeixinJSBridge.invoke('setFontSizeCallback', { fontSize: 0 });
+      reset(); WeixinJSBridge.on('menu:setfont', reset);
+    } catch {}
+  }
+  if (isWeChat && /Android/i.test(navigator.userAgent)) {
+    if (window.WeixinJSBridge) plainTextSize();
+    else document.addEventListener('WeixinJSBridgeReady', plainTextSize, { once: true });
+  }
   let creation = null;
   function setCreation(task) {
     creation=task;

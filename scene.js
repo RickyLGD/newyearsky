@@ -47,7 +47,6 @@ document.querySelector('#frame .fills .deco').insertAdjacentHTML('afterbegin', `
       </linearGradient>
     </defs>
     <circle cx="130" cy="122" r="77" fill="url(#moon-halo)"/>
-    <circle cx="130" cy="122" r="29" fill="#abbbe9" fill-opacity=".13"/>
     <path d="M126 93.28 A29 29 0 1 0 158.72 126 A25 25 0 0 1 126 93.28Z"
       fill="url(#moon-gold)" stroke="#fff5cf" stroke-opacity=".65" stroke-width=".8"/>
   </g>`);

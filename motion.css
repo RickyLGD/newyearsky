@@ -11,8 +11,8 @@
 .lantern-glow { position: absolute; left: calc(var(--size) * -1.1); top: calc(var(--size) * -1.1); width: calc(var(--size) * 2.2); height: calc(var(--size) * 2.2); border-radius: 50%; background: radial-gradient(closest-side, rgba(250, 205, 120, .7), rgba(250, 205, 120, .22) 55%, transparent); animation: lanternFlicker 2.3s ease-in-out infinite alternate; }
 @keyframes lanternRise {
   0% { transform: translateY(0) scale(1); opacity: 0; }
-  7% { opacity: .95; }
-  82% { opacity: .9; }
+  3% { opacity: .95; }
+  96% { opacity: .9; }
   100% { transform: translateY(var(--rise)) scale(.8); opacity: 0; }
 }
 @keyframes lanternSway { from { transform: translateX(-7px) rotate(-4deg); } to { transform: translateX(7px) rotate(4deg); } }
