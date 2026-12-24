@@ -71,7 +71,7 @@
       if (code.isDark(y, x)) c.fillRect(260 - d + unit*x, 1644 - d + unit*y, unit, unit);
     }
   }
-  const COPY='二〇二七元旦来我的夜空放支烟花吧长按，把祝福藏进我亲手点燃，才读得到你的话北京时间零点揭晓三道选择题可匿名免打字跨年朋友眼中纪念愿明还能一起看共收到束内测邀请主人可以提前拆信仅供勿填写隐私';
+  const COPY='二〇二七元旦来我的夜空放支烟花吧长按，把祝福藏进我亲手点燃，才读得到你的话北京时间零点揭晓几下就好可匿名免打字跨年朋友眼中纪念愿明还能一起看共收到束内测邀请主人可以提前拆信仅供勿填写隐私';
   // Canvas text does not fetch fonts by itself, so ask for every character first.
   const lettering=data=>window.NYS_WORKSHOP?.printable(JSON.stringify([data.owner,data.results?.groups])+COPY);
   function invitation(owner,url,art,en){
@@ -114,7 +114,7 @@
       line('来我的夜空',540,1204,82,865,ink,heading,'center');
       line('放支烟花吧',540,1326,136,840,vermilion,heading,'center');
       rect(456,1467,556,376,paperColor);
-      [['长按，把祝福藏进烟花',50],['我亲手点燃，才读得到你的话',38],['北京时间 · 元旦零点揭晓',42,vermilion],['三道选择题 · 可匿名 · 免打字',37],['newyearsky.com',35]]
+      [['长按，把祝福藏进烟花',50],['我亲手点燃，才读得到你的话',38],['北京时间 · 元旦零点揭晓',42,vermilion],['点几下就好 · 可匿名 · 免打字',37],['newyearsky.com',35]]
         .forEach(([s,size,color],i)=>line(s,469,1514+i*76,size,521,color||ink));
     }
     if(en){

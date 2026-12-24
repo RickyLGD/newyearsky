@@ -40,7 +40,7 @@ window.NYS_STR = {
     // 邀请
     shareTitle: '邀朋友来放烟花',
     copy: '复制', copyLink: '复制链接', inviteLink: '邀请链接', copied: '已复制', copyFail: '复制失败，请长按上面的链接手动复制',
-    shareGo: '发给朋友', shareGoWx: '点右上角 ··· 发给朋友', shareText: '你眼里的我是哪种朋友？答三题送我一束烟花，元旦零点我来拆。',
+    shareGo: '发给朋友', shareGoWx: '点右上角 ··· 发给朋友', shareText: '来我的夜空放一支烟花吧，元旦零点我来点亮。',
     wxStep1: '点右上角「···」', wxStep2: '选「发送给朋友」或「分享到朋友圈」', wxGot: '知道了',
     ownerKeyNote: '微信和小红书不互通。请先保存找回码，换手机或换应用时用它找回夜空。',
     restoreSky: '找回我的夜空', backupSky: '保存私人找回码', privateLabel: '私人找回码',

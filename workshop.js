@@ -37,7 +37,7 @@
     view.relabel=()=>{
       $('#welcomeTitle span').textContent=tr(name+' 邀你一起跨年','An invitation from '+name);
       $('#welcomeTitle b').textContent=tr('送一束跨年烟花','Make a firework');
-      $('p').textContent=tr('答三道小题，做一支烟花。\n元旦零点后，等 TA 来点亮。','Answer three quick questions.\nThey light it after midnight on New Year.');
+      $('p').textContent=tr('选好样子和祝福，做一支烟花。\n元旦零点后，等 TA 来点亮。','Choose its look and a wish.\nThey light it after midnight on New Year.');
       $('#makeSky').textContent=tr('开始做烟花','Make yours');
       $('#browseSky').textContent=tr('先看看夜空','Explore the sky');
       $('#recoverSky').textContent=tr('找回夜空','Restore');

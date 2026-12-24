@@ -512,7 +512,7 @@ window.SkySigns = (() => {
           gift.textContent='送一束跨年烟花';
           recipient.append(gift);
         }
-        guide.textContent=tr('答三题，确认后送出 · 元旦零点揭晓','Pick 3 answers, then send. Opens at midnight in Beijing.');
+        guide.textContent=tr('选好样子，确认后送出 · 元旦零点揭晓','Choose its look, then send. Opens at midnight in Beijing.');
         title.lastElementChild.textContent=tr('TA 是哪种朋友？','Which feels like them?');
       }else{
         title.firstElementChild.textContent=slot(w.questions[step][0]);
