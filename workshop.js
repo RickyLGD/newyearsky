@@ -27,7 +27,7 @@
     view.id='welcomeSky';
     view.setAttribute('aria-labelledby','welcomeTitle');
     view.innerHTML=`<div class="invite-print">
-      <div class="invite-sky" aria-hidden="true"><img src="fw/mei.png" alt=""></div>
+      <div class="invite-sky" aria-hidden="true"><img src="fw/mei.webp" alt=""></div>
       <h1 id="welcomeTitle"><span></span><b></b></h1>
       <p></p>
       <button type="button" class="btn" id="makeSky"></button>
@@ -44,6 +44,16 @@
     };
     stage.classList.add('choosing','welcoming');
     stage.append(view);view.relabel();fitScene();
+    // Fetch the question pictures while the friend reads the invitation.
+    const flower=$('.invite-sky img');
+    const ready=()=>{
+      const start=performance.now();
+      window.SkySigns?.warm(0).then(()=>{
+        if(!view.isConnected||performance.now()-start>3000)return;
+        const big=new Image();big.onload=()=>{flower.src=big.src};big.src='fw/mei.png';
+      });
+    };
+    if(flower.complete)ready();else flower.onload=flower.onerror=()=>{flower.onload=flower.onerror=null;ready()};
     printable(name).then(ok=>$('#welcomeTitle span').classList.toggle('plain',!ok));
     view.dismiss=()=>{
       if(!view.isConnected)return;

@@ -162,8 +162,45 @@ window.SkySigns = (() => {
   const connection=window.navigator?.connection;
   const compact=connection?.saveData||/^(slow-)?2g$/.test(connection?.effectiveType);
   const dense=!compact && (window.devicePixelRatio||1)>1.8;
-  const sheetRoot=dense?'hd/':'';
-  const sheet=n=>sheetRoot+'cels'+Math.floor(n/2)+'.webp';
+  // Light pictures first, so a slow phone sees them move early. The sharp set
+  // replaces them one by one, and only when the light set arrived quickly.
+  const sharp=new Set(),pulled=new Map(),watchers=new Set();
+  const light=[[0,1,2].map(n=>`cels${n}.webp`),images.map(k=>`fw/${k}.webp`),[3,4,5].map(n=>`cels${n}.webp`)];
+  const crisp=f=>f.startsWith('cels')?'hd/'+f:f.replace('.webp','.png');
+  const best=f=>sharp.has(f)?crisp(f):f;
+  const sheet=n=>best('cels'+Math.floor(n/2)+'.webp');
+  function pull(src,priority){
+    if(pulled.has(src))return pulled.get(src);
+    const im=new Image();im.decoding='async';im.fetchPriority=priority;
+    const job=new Promise(done=>{
+      im.onload=()=>Promise.resolve(im.decode?.()).catch(()=>{}).then(()=>done(im));
+      // Forget a failed picture so the next page can ask again.
+      im.onerror=()=>{pulled.delete(src);done(null)};
+      im.src=src;
+    });
+    pulled.set(src,job);
+    return job;
+  }
+  let warming=null;
+  function warm(from=0){
+    if(warming)return warming;
+    const order=[from,...[0,1,2].filter(k=>k!==from)],start=performance.now();
+    let quick=false;
+    warming=(async()=>{
+      for(const k of order){
+        const got=await Promise.all(light[k].map(f=>pull(f,k===from?'high':'low')));
+        if(k===from)quick=got.every(Boolean)&&performance.now()-start<3000;
+      }
+    })();
+    warming.then(async()=>{
+      if(!dense||!quick)return;
+      for(const f of order.flatMap(k=>light[k])){
+        if(!await pull(crisp(f),'low'))continue;
+        sharp.add(f);watchers.forEach(tell=>tell(f));
+      }
+    });
+    return warming;
+  }
   // Sheet 2: two running rows then sleep. Sheet 4: photos then two basketball rows.
   const tallSheet=n=>n===4||n===5||n===8||n===9;
   function position(n,pose){
@@ -336,7 +373,7 @@ window.SkySigns = (() => {
     const title=$('#sgTitle');
     title.classList.toggle('long-name',[...owner].length>7);
     const original=i=>`fw/${images[i]}.png`;
-    const thumb=dense?original:i=>`fw/${images[i]}.webp`;
+    const thumb=i=>best(`fw/${images[i]}.webp`);
     const warmWishes=()=>{
       if(!el.isConnected)return;
       pages[1].querySelectorAll('[data-bloom]:not([src])').forEach(img=>{
@@ -344,16 +381,20 @@ window.SkySigns = (() => {
         img.fetchPriority=step===1?'high':'low';img.src=thumb(+img.dataset.bloom);
       });
     };
-    const preloads=[];
-    function warmPlans(){
-      if(!el.isConnected||preloads.length)return;
-      for(const n of [6,8,10]){
-        const im=new Image();im.decoding='async';im.fetchPriority='low';
-        im.src=sheet(n);preloads.push(im);
-      }
-    }
     const later=(fn)=>requestAnimationFrame(()=>requestAnimationFrame(fn));
+    warm(Math.min(step,2));
     if(step===0)later(warmWishes);
+    // Swap in one sharp picture without restarting the movement.
+    function sharpen(f){
+      [pages[0],pages[2]].forEach((page,k)=>[...page.children].forEach((b,i)=>{
+        const n=i+k*6;
+        if('cels'+Math.floor(n/2)+'.webp'===f)b.firstElementChild.style.backgroundImage='url("'+sheet(n)+'")';
+      }));
+      pages[1].querySelectorAll('[data-bloom][src]').forEach(img=>{
+        if(`fw/${images[+img.dataset.bloom]}.webp`===f)img.src=crisp(f);
+      });
+    }
+    watchers.add(sharpen);
     stage.classList.add('choosing');
     fitScene();
     function placeMoon(){
@@ -365,6 +406,7 @@ window.SkySigns = (() => {
     placeMoon();window.addEventListener('resize',placeMoon);
     function leave(){
       clearTimeout(enableSend);
+      watchers.delete(sharpen);
       stopShow();document.removeEventListener('visibilitychange',showMotion);
       littleMotion.removeEventListener?.('change',showMotion);
       window.removeEventListener('resize',placeMoon);
@@ -474,8 +516,7 @@ window.SkySigns = (() => {
     }
     function draw(focus=true){
       const w=words(), done=step===3;
-      if(step===1){warmWishes();later(warmPlans);}
-      if(step===2)warmPlans();
+      if(step===1)warmWishes();
       const first=step===0&&!editing;
       $('#sgBack').hidden=first;
       $('#sgExit').hidden=!first;
@@ -698,5 +739,5 @@ window.SkySigns = (() => {
     el.relabel=()=>{label();draw(false);};
     label();draw(false);
   }
-  return {mount,shortName,shortNote,seal,copy,phrase,read,unseal,results,images,shapes};
+  return {mount,warm,warming:()=>warming,shortName,shortNote,seal,copy,phrase,read,unseal,results,images,shapes};
 })();

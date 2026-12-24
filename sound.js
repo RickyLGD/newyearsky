@@ -14,7 +14,10 @@ window.installSkySound=function(getGraph){
   // Fetch and decode silently. Only a trusted user gesture can start a source.
   function load(){
     if(track)return track;
-    const job=fetch('lantern.mp3?v=182996',{priority:'low'}).then(r=>{
+    // Music is the heaviest file. Let the pictures on screen arrive first.
+    const pictures=window.SkySigns?.warming?.();
+    const turn=pictures?Promise.race([pictures,new Promise(ok=>setTimeout(ok,12000))]):Promise.resolve();
+    const job=turn.then(()=>fetch('lantern.mp3?v=182996',{priority:'low'})).then(r=>{
       if(!r.ok)throw Error('music');
       return r.arrayBuffer();
     }).then(async bytes=>{
@@ -27,8 +30,9 @@ window.installSkySound=function(getGraph){
   const decode=(graph,data)=>new Promise((ok,fail)=>graph.decodeAudioData(data,ok,fail));
   if(!blocked){
     // A gesture can still start fetching music immediately via score().
-    if(document.readyState==='complete')load();
-    else window.addEventListener('load',()=>{if(!blocked)load()},{once:true});
+    const soon=()=>setTimeout(()=>{if(!blocked)load()},2500);
+    if(document.readyState==='complete')soon();
+    else window.addEventListener('load',soon,{once:true});
   }
   async function score(){
     if(music||playing||!enabled())return;
