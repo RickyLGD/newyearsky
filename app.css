@@ -167,6 +167,7 @@ html[lang="en"] .f-foot { letter-spacing: .06em; text-indent: 0; }
 .shape-sw .sh-ic img { width: 31px; height: 31px; object-fit: contain; }
 html[lang="en"] .shape-sw { font-size: 14px; padding-right: 8px; gap: 4px; }
 html[lang="en"] .shape-sw .sh-ic { width: 30px; height: 30px; } html[lang="en"] .shape-sw .sh-ic img { width: 27px; height: 27px; }
+@media (max-width: 374px) { html[lang="en"] .sheet .shapes { gap: 4px; } html[lang="en"] .shape-sw { font-size: 13px; padding-right: 5px; } } /* 窄屏英文：Rainbow 最长，别伸出右边 */
 @media (max-height: 640px) { .shape-sw { height: 38px; font-size: 17px; } .shape-sw .sh-ic { width: 30px; height: 30px; } .shape-sw .sh-ic img { width: 27px; height: 27px; } }
 
 /* 气泡和名牌不打架：发射台上有名牌时，年兽的气泡往上让一截 */
@@ -215,6 +216,7 @@ html[lang="en"] .ny-stamp span { font-size: 18px; letter-spacing: .04em; text-in
 /* P1-3 中文只在标点、空格后换行（不拆“火锅”“北京时间”）；太长放不下一行的才在字间断 */
 .c-msg { word-break: keep-all; overflow-wrap: anywhere; line-break: strict; text-wrap: balance; }
 html[lang="en"] .c-msg { word-break: normal; }
+.c-msg .c-long { display: inline-block; max-width: 100%; word-break: normal; }
 
 /* P1-4 “全部”页标题的数字：和仓库标题一样用 Bodoni 正体朱红，不再跟着楷体回退成斜体 */
 .ds-head b em { font: 700 22px/1 var(--num); font-style: normal; color: var(--red); margin: 0 2px; letter-spacing: 0; }

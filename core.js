@@ -176,7 +176,7 @@
       <div class="card-wrap" id="cardWrap" hidden><div class="card"><div class="card-body" id="cardBody"></div><button class="card-close" id="cardClose" data-t="keepCard">${t('keepCard')}</button></div></div>
       <div class="toast" id="toast" hidden></div>`);
     // 常用祝福：点一下就填进去，还可以接着改
-    const countMsg = () => { const m = stage.querySelector('#msg'), n = [...m.value].length; stage.querySelector('#msgCount').textContent = n + '/60'; stage.querySelector('#msgCount').classList.toggle('full', n >= 55); };
+    const countMsg = () => { const m = stage.querySelector('#msg'), n = [...m.value].length; stage.querySelector('#msgCount').textContent = n + '/60'; stage.querySelector('#msgCount').classList.toggle('full', n >= 55); drawShapes(); };
     // 草稿：写的字、选的款式花型、署名都存本机，放成功才清掉（网断了、关面板、刷新都不丢）
     const saveDraft = () => T.draft && T.draft.set({ msg: stage.querySelector('#msg').value, name: stage.querySelector('#sign').value, ink: pick.ink, shape: pick.shape });
     const clearMsgErr = () => { stage.querySelector('#msgErr').hidden = true; stage.querySelector('#msg').classList.remove('bad'); };
@@ -430,7 +430,21 @@
         const base = parseFloat(getComputedStyle(m).fontSize) || 23;
         const segs = m.textContent.match(/[^，。！？、；：,.!?;:\s]+[，。！？、；：,.!?;:\s]*/g) || [m.textContent];
         const L = Math.max(...segs.map((x) => [...x.trim()].length));
-        m.style.fontSize = Math.max(17, Math.min(base, Math.floor(m.clientWidth / (L * 1.04)))) + 'px'; // 1.04 = 一个字宽 + .04em 字距
+        const size = Math.max(17, Math.min(base, Math.floor(m.clientWidth / (L * 1.04)))); // 1.04 = 一个字宽 + .04em 字距
+        m.style.fontSize = size + 'px';
+        // 缩到最小还放不下的长句：只让这一句在字间换行，否则标点会被单独挤到下一行
+        const fit = Math.floor(m.clientWidth / (size * 1.04));
+        if (L > fit) {
+          const text = m.textContent; let at = 0; m.textContent = '';
+          for (const x of segs) {
+            const from = text.indexOf(x, at);
+            m.append(text.slice(at, from));
+            if ([...x.trim()].length > fit) { const s = document.createElement('span'); s.className = 'c-long'; s.textContent = x; m.append(s); }
+            else m.append(x);
+            at = from + x.length;
+          }
+          m.append(text.slice(at));
+        }
       }
       buzz(15); tick();
     }
@@ -526,17 +540,23 @@
 
     // ---------- 朋友放烟花 ----------
     const pick = { ink: 0, shape: 'ju' };
+    // 三问选出的烟花有六种，花型按钮只有三个：文字里还留着那三个答案时，对应的按钮画成他真正选的那一种
+    let shapesKey = '';
+    function drawShapes() {
+      const msg = $('#msg').value, art = SHAPES.map((s) => (T.shapeArt && T.shapeArt(msg, s)) || '');
+      const key = [t('shapeLabel'), pick.shape, ...art].join('|'); if (key === shapesKey) return; shapesKey = key;
+      $('#shapes').innerHTML = SHAPES.map((s, i) => `<button class="shape-sw${s === pick.shape ? ' on' : ''}" data-s="${s}">${T.shapeIcon ? T.shapeIcon(s, art[i]) : ''}<span>${t('shape_' + (art[i] || s))}</span></button>`).join('');
+    }
     function openSheet() {
       const d = T.draft && T.draft.get();
       if (d && !$('#msg').value) { $('#msg').value = d.msg || ''; $('#sign').value = d.name || ''; if (d.ink != null) pick.ink = d.ink; if (d.shape) pick.shape = d.shape; }
       $('#inks').innerHTML = T.inks.map((k, i) => T.inkIcon ? `<button class="ink-sw pic${i === pick.ink ? ' on' : ''}" data-i="${i}">${T.inkIcon(k, i)}<span>${k.name}</span></button>` : `<button class="ink-sw${i === pick.ink ? ' on' : ''}" data-i="${i}" style="--c:${k.css}" aria-label="${k.name}"></button>`).join('');
-      $('#shapes').innerHTML = SHAPES.map((s) => `<button class="shape-sw${s === pick.shape ? ' on' : ''}" data-s="${s}">${T.shapeIcon ? T.shapeIcon(s) : ''}<span>${t('shape_' + s)}</span></button>`).join('');
       renderQuick(); countMsg();
       if (sending) lockLetter(true);
       $('#sheetWrap').hidden = false;
     }
     $('#inks').addEventListener('click', (e) => { const b = e.target.closest('.ink-sw'); if (sending || !b) return; pick.ink = +b.dataset.i; buzz(8); saveDraft(); $('#inks').querySelectorAll('.ink-sw').forEach((x) => x.classList.toggle('on', x === b)); });
-    $('#shapes').addEventListener('click', (e) => { const b = e.target.closest('.shape-sw'); if (sending || !b) return; pick.shape = b.dataset.s; buzz(8); saveDraft(); $('#shapes').querySelectorAll('.shape-sw').forEach((x) => x.classList.toggle('on', x === b)); });
+    $('#shapes').addEventListener('click', (e) => { const b = e.target.closest('.shape-sw'); if (sending || !b) return; pick.shape = b.dataset.s; buzz(8); saveDraft(); drawShapes(); });
     $('#sheetWrap').addEventListener('click', (e) => { if (!sending && (e.target.id === 'sheetWrap' || e.target.id === 'sheetClose')) e.currentTarget.hidden = true; });
 
     function addItem(item) {

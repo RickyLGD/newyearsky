@@ -227,7 +227,8 @@
     inkIcon: (k, i) => `<img src="tubes/${TUBE_KIND[i]}.png?v=2" width="30" height="63" alt="">`,
     sky: (st) => (st.after ? { x0: 0.07, x1: 0.93, y0: 0.15, y1: 0.61 } : { x0: 0.15, x1: 0.85, y0: 0.33, y1: 0.67 }), R: 132, maxTubes: 16, depotFit: 7, pad: { x: 183, y: 608, s: 1.4, h: 39.6, top: 62 }, burstY: 0.25,
     // 花型缩略图：只放这一组的第一张，放大到一眼能认（同组另一张长得像）
-    shapeIcon: (s) => `<span class="sh-ic" aria-hidden="true"><img src="fw/${(FW_BY_SHAPE[s] || [])[0]}.webp" alt=""></span>`,
+    shapeArt: (msg, s) => SkySigns.unseal({ message: msg, shape: s }).bloom, // 和真正绽放时用同一套判断
+    shapeIcon: (s, art) => `<span class="sh-ic" aria-hidden="true"><img src="fw/${art || (FW_BY_SHAPE[s] || [])[0]}.webp" alt=""></span>`,
     tubeIcon: (it) => `<img src="tubes/${TUBE_KIND[it.ink % 5]}.png?v=2" width="23" height="48" alt="">`,
     slot: (i) => (i < 8 ? { x: 22 + i * 27, y: 618, s: 1.12, z: 1 } : { x: 35 + (i - 8) * 27, y: 613, s: 0.9, z: 0 }),
     warmBloom, tube: (it, i) => TUBE(it, i), fuse: (p) => FUSE(p),
