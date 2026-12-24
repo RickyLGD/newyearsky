@@ -71,6 +71,9 @@
       if (code.isDark(y, x)) c.fillRect(260 - d + unit*x, 1644 - d + unit*y, unit, unit);
     }
   }
+  const COPY='二〇二七元旦来我的夜空放支烟花吧长按，把祝福藏进我亲手点燃，才读得到你的话北京时间零点揭晓三道选择题可匿名免打字跨年朋友眼中纪念愿明还能一起看共收到束内测邀请主人可以提前拆信仅供勿填写隐私';
+  // Canvas text does not fetch fonts by itself, so ask for every character first.
+  const lettering=data=>window.NYS_WORKSHOP?.printable(JSON.stringify([data.owner,data.results?.groups])+COPY);
   function invitation(owner,url,art,en){
     const canvas=document.createElement('canvas');
     canvas.width=1080;canvas.height=1920;
@@ -102,11 +105,18 @@
     qr(c,url);
     if(document.documentElement.dataset.rehearsal === '1'){
       c.fillStyle=red; c.fillRect(0,0,1080,64);
-      c.fillStyle=paper; c.textAlign='center'; c.font='bold 32px sans-serif';
+      c.fillStyle=paper; c.textAlign='center'; c.font='32px '+family;
       c.fillText('内测邀请 · 主人可以提前拆信',540,44);
     }
-    rect(456,1717,553,66,paperColor);
-    line('三道选择题  ·  可匿名  ·  免打字',469,1751,33,510,ink);
+    if(!en){
+      rect(288,70,502,102,paperColor);line('二〇二七 · 元旦',540,122,46,460,vermilion,heading,'center');
+      rect(65,1140,950,265,paperColor);
+      line('来我的夜空',540,1204,82,865,ink,heading,'center');
+      line('放支烟花吧',540,1326,136,840,vermilion,heading,'center');
+      rect(456,1467,556,376,paperColor);
+      [['长按，把祝福藏进烟花',50],['我亲手点燃，才读得到你的话',38],['北京时间 · 元旦零点揭晓',42,vermilion],['三道选择题 · 可匿名 · 免打字',37],['newyearsky.com',35]]
+        .forEach(([s,size,color],i)=>line(s,469,1514+i*76,size,521,color||ink));
+    }
     if(en){
       rect(288,70,502,102,paperColor);line('JANUARY 1, 2027',540,122,42,460,vermilion,family,'center');
       rect(65,1140,950,265,paperColor);
@@ -283,7 +293,7 @@
         const assets=images || (report
           ? [woodblock(cleanups),loadImage(`fw/${motif}.png`+suffix,cleanups),loadImage('nian.webp'+suffix,cleanups)]
           : [loadImage('invite.webp'+suffix,cleanups),loadQR(cleanups,suffix)]);
-        const [loaded]=await Promise.race([Promise.all([Promise.all(assets),document.fonts?.ready]),stopped]);
+        const [loaded]=await Promise.race([Promise.all([Promise.all(assets),document.fonts?.ready,lettering(data)]),stopped]);
         if(!current())return;
         images=loaded;
         const output=report&&!showTraits.checked?{...data,results:{...data.results,groups:[]}}:data;

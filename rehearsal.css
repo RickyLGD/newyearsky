@@ -4,5 +4,5 @@ body.embedded .stage {height:calc(100% - 44px - env(safe-area-inset-top,0px));--
 #rehearsal button,#rehearsal a{font:600 13px system-ui;color:#251d1b;background:#ffe5ad;border:0;border-radius:6px;padding:7px 9px;text-decoration:none}
 #rehearsal button:disabled{opacity:.6}
 
-#rehearsal{font-family:"Songti SC",STSong,"Noto Serif CJK SC","Noto Serif SC",SimSun,serif}
+#rehearsal{font-family:var(--song)}
 #rehearsal button,#rehearsal a{font-family:inherit}

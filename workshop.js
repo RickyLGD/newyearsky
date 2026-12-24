@@ -1,21 +1,27 @@
 // Shared friend UI. Sending, identity and storage stay with the calling page.
 (() => {
   const tr=(zh,english)=>document.documentElement.lang==='en'?english:zh;
-  // The printed face carries common characters only. A name outside it would mix
-  // two styles in one line, so that whole line uses the system face instead.
-  const system='"Songti SC","PingFang SC","Noto Serif CJK SC",sans-serif';
+  // Characters outside the site's own words live in small files, fetched only when used.
+  const names=document.createElement('link');
+  const listed=new Promise(done=>{names.onload=names.onerror=done});
+  names.rel='stylesheet';names.href='brush/names.css';document.head.append(names);
+  // False when the brush lacks a character: that whole line then uses one fallback
+  // face instead of mixing two hands. Emoji look the same either way, so skip them.
   async function printable(text){
+    const letters=[...new Set(text.replace(/[\s\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\u20e3]/gu,''))];
     try{
-      await document.fonts.load('500 32px SkySong',text);
+      await listed;
+      await document.fonts.load('32px SkyBrush',letters.join(''));
       const c=document.createElement('canvas');c.width=c.height=40;
       const x=c.getContext('2d',{willReadFrequently:true});
-      const draw=(ch,font)=>{
-        x.clearRect(0,0,40,40);x.font='500 32px '+font;x.fillText(ch,2,33);
+      const draw=(ch,face)=>{
+        x.clearRect(0,0,40,40);x.font='32px '+face;x.fillText(ch,2,33);
         return x.getImageData(0,0,40,40).data.join();
       };
-      return [...new Set(text.replace(/[\s\x00-\x7f]/g,''))].every(ch=>draw(ch,'SkySong,'+system)!==draw(ch,system));
+      return letters.every(ch=>draw(ch,'SkyBrush,sans-serif')!==draw(ch,'sans-serif'));
     }catch{return true}
   }
+  const dress=el=>el&&printable(el.textContent).then(ok=>el.classList.toggle('plain',!ok));
   function invite(stage,name,start,restore){
     const view=document.createElement('section');
     view.id='welcomeSky';
@@ -79,5 +85,5 @@
       cub?.animate?.([{transform:'none'},{transform:'translateY(-10px) rotate(-6deg)',offset:.4},{transform:'none'}],{duration:360,easing:'ease-out'});
     }
   }
-  window.NYS_WORKSHOP={invite,decorate,printable};
+  window.NYS_WORKSHOP={invite,decorate,printable,dress};
 })();

@@ -247,7 +247,7 @@ window.SkySigns = (() => {
         <h2 id="sgTitle" tabindex="-1" aria-live="polite"><span></span><small id="sgGuide" hidden></small><b></b></h2>
         ${[0,1,2].map(page).join('')}
         <div id="sgReview" hidden>
-          <div class="sg-letter"><p id="sgMessage"></p><p id="sgAdded" hidden></p><button type="button" id="sgEdit"></button></div>
+          <div class="sg-letter"><p id="sgMessage"></p><p id="sgAdded" hidden></p>${workshop?'<button type="button" id="sgSign"><span></span><b></b></button>':''}<button type="button" id="sgEdit"></button></div>
           <button type="button" id="sgSend" class="btn"></button>
         </div>
       </div>
@@ -383,12 +383,15 @@ window.SkySigns = (() => {
     function showExtras(){
       if(!workshop||answers.length<3)return;
       const line=extras(),added=$('#sgAdded');
-      added.hidden=!line&&!ownName;
-      added.replaceChildren();
-      if(line){const q=document.createElement('span');q.textContent=line;added.append(q)}
-      workshop.printable(line+ownName).then(ok=>added.classList.toggle('plain',!ok));
-      if(ownName){const by=document.createElement('b');by.textContent='— '+ownName;added.append(by)}
-      $('#sgEdit').textContent=line||ownName?tr('改一改','Change'):tr('添句话或署名（选填）','Add words or a name (optional)');
+      added.hidden=!line;added.textContent=line;
+      workshop.printable(line).then(ok=>added.classList.toggle('plain',!ok));
+      // The name comes first: a full signing line on the letter. Words stay a small link.
+      const sign=$('#sgSign'),name=sign.querySelector('b');
+      sign.querySelector('span').textContent=tr('署名','From');
+      name.textContent=ownName||tr('写上你的名字','Write your name');
+      sign.classList.toggle('signed',!!ownName);
+      workshop.printable(name.textContent).then(ok=>name.classList.toggle('plain',!ok));
+      $('#sgEdit').textContent=line?tr('改这句话','Change the words'):tr('＋ 添句话','+ Add a few words');
     }
     const panel=workshop?document.createElement('form'):null;
     if(panel){
@@ -398,10 +401,11 @@ window.SkySigns = (() => {
       const box=k=>`<label><span><b></b><i></i><output></output></span><input id="${k}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>`;
       panel.innerHTML=`<div class="sg-sheet"><h3 id="sgExtrasTitle" tabindex="-1"></h3>
         <button type="button" id="sgExtrasClose">✕</button>
-        ${box('sgWords')}${box('sgName')}<p></p>
+        ${box('sgName')}${box('sgWords')}<p></p>
         <button type="submit" class="btn" id="sgExtrasDone"></button></div>`;
       el.append(panel);
       const fields=[$('#sgWords'),$('#sgName')];
+      let opener=null;
       const count=field=>{
         const text=field.value.trim(),han=hasHan(text)||(!text&&!en());
         const n=!text?0:han?[...text].length:text.split(/\s+/).length;
@@ -417,17 +421,19 @@ window.SkySigns = (() => {
         field.addEventListener('input',e=>{if(!e.isComposing)trim(field)});
         field.addEventListener('compositionend',()=>trim(field));
       });
-      panel.open=()=>{
+      panel.open=field=>{
+        opener=document.activeElement;
         [fields[0].value,fields[1].value]=[ownWords,ownName];
         fields.forEach(trim);panel.hidden=false;
         el.querySelectorAll('.sg-scene,.sg-foot').forEach(x=>x.inert=true);
-        $('#sgExtrasTitle').focus({preventScroll:true});
+        // Focused inside the tap, so the phone brings its keyboard up with the sheet.
+        field.focus({preventScroll:true});
       };
       panel.shut=()=>{
         if(panel.hidden)return;
         panel.hidden=true;
         el.querySelectorAll('.sg-scene,.sg-foot').forEach(x=>x.inert=false);
-        $('#sgEdit').focus({preventScroll:true});
+        (opener?.isConnected&&el.contains(opener)?opener:$('#sgSign')).focus({preventScroll:true});
       };
       panel.onsubmit=e=>{
         e.preventDefault();
@@ -441,9 +447,9 @@ window.SkySigns = (() => {
     function labelExtras(){
       const set=(id,title)=>{
         const span=$(id).parentElement.firstElementChild;
-        span.children[0].textContent=title;span.children[1].textContent=tr('选填','optional');
+        span.children[0].textContent=title;span.children[1].textContent=id==='#sgWords'?tr('选填','optional'):'';
       };
-      $('#sgExtrasTitle').textContent=tr('添一笔','Add a touch');
+      $('#sgExtrasTitle').textContent=tr('署上你的名字','Sign your name');
       $('#sgExtrasClose').setAttribute('aria-label',tr('收起','Close'));
       set('#sgWords',tr('一句话','A few words'));set('#sgName',tr('署名','Your name'));
       $('#sgWords').placeholder=tr('五个字以内','Up to 3 words');
@@ -574,50 +580,56 @@ window.SkySigns = (() => {
         {transform:'translate(-50%,0)'}
       ],{duration:560});
     }
+    // The midnight rocket and flower (scene.js), at the letter page's size and on a canvas
+    // with the screen's own sharpness. Each print opens from its own burst point, measured
+    // on the picture: [x, y, height / width]. Weeping shapes burst near their top.
+    const burstPoint=[[.525,.575,.969],[.51,.52,1],[.558,.49,.943],[.475,.246,.725],[.527,.505,.951],[.53,.3,.757]];
     function launchWish(i,done){
-      const home=el.getBoundingClientRect(),sky=document.getElementById('frame').getBoundingClientRect();
-      const at=tube.getBoundingClientRect();
-      const x=sky.left+sky.width/2-home.left;
-      const from=(at.height?at.top:sky.bottom-20)-home.top;
-      const size=Math.min(sky.width*.88,sky.height*.56);
-      const top=sky.top-home.top+sky.height*.36;
-      const show=document.createElement('div');
-      show.className='sg-launch';show.setAttribute('aria-hidden','true');
-      show.innerHTML='<i class="sg-rocket"></i><span class="sg-bloom"><img alt=""><canvas width="224" height="224"></canvas></span>';
-      const [rocket,flower]=show.children,img=flower.firstElementChild;
-      // The choice card's picture is small. Swap in the full one if it arrives in time.
-      const full=new Image();full.alt='';if(!compact)full.src=original(i);
-      flower.style.cssText=`left:${x-size/2}px;top:${top-size/2}px;width:${size}px;height:${size}px`;
-      rocket.style.cssText=`left:${x}px;top:${from}px`;
-      img.dataset.bloom=i;img.style.opacity='0';img.src=thumb(i);
+      const home=el.getBoundingClientRect(),at=tube.getBoundingClientRect();
+      const W=home.width,H=home.height;
+      const cv=document.createElement('canvas');
+      cv.className='sg-launch';cv.setAttribute('aria-hidden','true');
+      const limit=navigator.deviceMemory<=4?2:3;
+      const dpr=Math.min(window.devicePixelRatio||1,limit,Math.max(1,Math.sqrt(3200000/Math.max(1,W*H))));
+      cv.width=W*dpr;cv.height=H*dpr;
+      const ctx=cv.getContext('2d');
+      if(!ctx)return done();
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      // The full print normally arrives while the rocket climbs. The card's small one stands in.
+      const small=flowers[i].querySelector('img'),full=new Image();
+      if(!compact)full.src=original(i);
+      const sky=document.getElementById('frame').getBoundingClientRect();
+      const x=(at.height?at.left+at.width/2:sky.left+sky.width/2)-home.left;
+      const y=(at.height?at.top+at.height*.25:sky.bottom-20)-home.top;
+      const [ox,oy,shape]=burstPoint[i],R=Math.min(96,W*.25,H*.13);
+      const rise=650,f={i,item:{bloom:images[i]},color:'#d8402b',sx:x,tx:x,sy:y,origin:[ox,oy],
+        ty:H*.35+(oy-.5)*2*R*shape,R,rnd:Array.from({length:64},(_,k)=>((k+1)*(i+3)*.377)%1)};
+      f.at=u=>[x,y+(f.ty-y)*(1-Math.pow(1-Math.min(1,Math.max(0,u)),2.4))];
+      const born=performance.now();
       let over=false;
       const finish=()=>{
         if(over)return;over=true;
-        flower.stopBurst?.();show.remove();delete el.dataset.launching;
+        cv.remove();delete el.dataset.launching;
         done();
       };
-      const born=performance.now();
       const fade=()=>{
-        if(over||show.classList.contains('sg-leaving'))return;
-        show.classList.add('sg-leaving');setTimeout(finish,220);
+        if(over||cv.classList.contains('sg-leaving'))return;
+        cv.classList.add('sg-leaving');setTimeout(finish,180);
       };
-      show.onclick=()=>{if(performance.now()-born>350)fade()};
-      el.append(show);el.dataset.launching='1';
+      function frame(now){
+        if(over||!cv.isConnected)return;
+        const ms=Math.max(0,now-born);
+        ctx.clearRect(0,0,W,H);
+        if(ms<rise)window.WB.rocket(ctx,f,ms/rise,...f.at(ms/rise),f.at);
+        else window.WB.bloom(ctx,f,(ms-rise)/1000,now/1000,full.complete&&full.naturalWidth?full:small);
+        requestAnimationFrame(frame);
+      }
+      cv.onclick=()=>{if(performance.now()-born>200)fade()};
+      el.append(cv);el.dataset.launching='1';
       tube.animate?.([{transform:'translate(-50%,0)'},{transform:'translate(-50%,0) scale(1.1,.88)',offset:.35},{transform:'translate(-50%,-5%) scale(.97,1.04)',offset:.6},{transform:'translate(-50%,0)'}],{duration:300});
-      const climb=top-from;
-      rocket.animate?.([
-        {transform:'translate(-50%,0) scaleY(.3)',opacity:0},
-        {transform:`translate(-50%,${climb*.12}px) scaleY(1)`,opacity:1,offset:.14},
-        {transform:`translate(-50%,${climb*.9}px) scaleY(.8)`,opacity:1,offset:.86},
-        {transform:`translate(-50%,${climb}px) scaleY(.2)`,opacity:0}
-      ],{duration:620,delay:130,easing:'cubic-bezier(.2,.7,.5,1)',fill:'both'});
-      setTimeout(()=>{
-        if(over)return;
-        if(full.complete&&full.naturalWidth){full.dataset.bloom=i;img.replaceWith(full)}
-        flower.firstElementChild.style.opacity='';
-        bloom(flower,.5);
-      },720);
-      setTimeout(fade,2080);
+      requestAnimationFrame(frame);
+      // The flower opens at its midnight speed (0.42 s), then holds still for a moment.
+      setTimeout(fade,rise+900);
     }
     function writePlan(){
       const p=$('#sgMessage'),text=p.textContent;
@@ -675,7 +687,8 @@ window.SkySigns = (() => {
       else if(b.id==='sgBack')jump(editing?3:step-1);
       else if(b.id==='sgSend')send();
       else if(b.id==='sgExtrasClose')panel.shut();
-      else if(b.id==='sgEdit'&&workshop)panel.open();
+      else if(b.id==='sgSign')panel.open($('#sgName'));
+      else if(b.id==='sgEdit'&&workshop)panel.open($('#sgWords'));
       else if(b.id==='sgEdit'){const d=draft();leave();manual(d);}
     };
     el.onkeydown=e=>{

@@ -239,7 +239,8 @@ window.WB = {
   },
   // 绽放：直接用参考图里抠出来的六种烟花，每束一种
   bloom(ctx, f, a, t, texture) {
-    const style = f.item?.bloom || (FW_BY_SHAPE[f.shape] ? FW_BY_SHAPE[f.shape][f.i % 2] : FW_ORDER[f.i % FW_ORDER.length]), im = texture || FW[style], [ox, oy] = FW_ORIGIN[style];
+    const style = f.item?.bloom || (FW_BY_SHAPE[f.shape] ? FW_BY_SHAPE[f.shape][f.i % 2] : FW_ORDER[f.i % FW_ORDER.length]), im = texture || FW[style], [ox, oy] = f.origin || FW_ORIGIN[style];
+    const cx = f.origin ? ox : .5, cy = f.origin ? oy : .5; // with an origin, the print opens from its own burst point
     const out = f.out ? Sky.clamp((performance.now() - f.out) / 600) : 0;
     const sag = Math.max(0, a - 1.3); // 满开 1.3 秒后：整朵往下坠一点、淡一点，像火星开始落
     ctx.save(); ctx.translate(f.tx, f.ty + Math.min(16, sag * 11));
@@ -250,8 +251,8 @@ window.WB = {
       const s = 2 * f.R / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * s, h = im.naturalHeight * s;
       const p = Sky.clamp(a / 0.36), e = 1 - Math.pow(1 - p, 3), sc = (0.25 + 0.75 * Sky.back(a / 0.42)) * (1 + 0.012 * Math.sin(t * 1.6 + f.i)) * (1 + 0.12 * out);
       ctx.scale(sc, sc);
-      if (p < 1) { ctx.beginPath(); ctx.arc((ox - 0.5) * w, (oy - 0.5) * h, Math.hypot(w, h) * e + 2, 0, 7); ctx.clip(); }
-      ctx.globalAlpha = Math.min(1, a / 0.12) * (1 - out) * (1 - Math.min(0.22, sag * 0.18)); ctx.drawImage(im, -w / 2, -h / 2, w, h);
+      if (p < 1) { ctx.beginPath(); ctx.arc((ox - cx) * w, (oy - cy) * h, Math.hypot(w, h) * e + 2, 0, 7); ctx.clip(); }
+      ctx.globalAlpha = Math.min(1, a / 0.12) * (1 - out) * (1 - Math.min(0.22, sag * 0.18)); ctx.drawImage(im, -cx * w, -cy * h, w, h);
     }
     ctx.restore();
   }

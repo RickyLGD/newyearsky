@@ -425,6 +425,7 @@
       const cb = $('#cardClose'); cb.dataset.t = st.busy && st.view === 'owner' ? 'keepCard' : 'close'; cb.textContent = t(cb.dataset.t);
       const w = $('#cardWrap'); w.classList.remove('finale'); w.classList.toggle('fresh', !!st.busy); w.hidden = false;
       // 中文祝福：按最长的一句（到标点为止）缩字号，让它一行放得下（最小 17px），配合 CSS 只在标点后换行，“火锅”不被拆开。英文不处理
+      document.querySelectorAll('#cardBody :is(.c-msg,.c-from)').forEach((el) => window.NYS_WORKSHOP?.dress(el));
       const m = $('#cardBody .c-msg');
       if (m && can && /[\u3400-\u9fff]/.test(m.textContent)) {
         const base = parseFloat(getComputedStyle(m).fontSize) || 23;

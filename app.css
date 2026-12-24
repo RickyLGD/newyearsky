@@ -255,4 +255,3 @@ html[lang="en"] .card-wrap.finale { padding-bottom: calc(196px + var(--sb)); } /
 
 /* WeChat's own text size setting would enlarge the type but not the drawing. */
 body{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important}
-.cart.plain { font-family: "Songti SC", "PingFang SC", "Noto Serif CJK SC", sans-serif !important; }
