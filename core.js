@@ -416,6 +416,29 @@
         if (!f.out && fws.includes(f) && $('#cardWrap').hidden) openCard(f.i);
       },delay);
     }
+    // Size a Chinese wish so its longest phrase fits on one line, measured in the lettering actually shown.
+    function fitLines(m) {
+      const text = m.textContent; m.textContent = text; m.style.fontSize = '';
+      const base = parseFloat(getComputedStyle(m).fontSize) || 23, room = m.clientWidth;
+      const segs = text.match(/[^，。！？、；：」,.!?;:\s]+[，。！？、；：」,.!?;:\s]*/g) || [text];
+      const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;white-space:nowrap;visibility:hidden'; m.append(probe);
+      const widths = segs.map((x) => { probe.textContent = x.trim(); return probe.offsetWidth + 1; });
+      const size = Math.max(17, Math.min(base, Math.floor(base * room / Math.max(...widths) * 2) / 2));
+      m.style.fontSize = size + 'px';
+      const long = segs.map((x) => { probe.textContent = x.trim(); return probe.offsetWidth > room; });
+      probe.remove();
+      if (!long.includes(true)) return;
+      // Still too long at the smallest size: only that phrase may break between characters.
+      let at = 0; m.textContent = '';
+      segs.forEach((x, n) => {
+        const from = text.indexOf(x, at);
+        m.append(text.slice(at, from));
+        if (long[n]) { const s = document.createElement('span'); s.className = 'c-long'; s.textContent = x; m.append(s); }
+        else m.append(x);
+        at = from + x.length;
+      });
+      m.append(text.slice(at));
+    }
     function openCard(i) {
       const flight=fws.find(f=>f.i===i);
       if (flight?.out || !st.items[i]) return;
@@ -429,24 +452,9 @@
       document.querySelectorAll('#cardBody :is(.c-msg,.c-from)').forEach((el) => window.NYS_WORKSHOP?.dress(el));
       const m = $('#cardBody .c-msg');
       if (m && can && /[\u3400-\u9fff]/.test(m.textContent)) {
-        const base = parseFloat(getComputedStyle(m).fontSize) || 23;
-        const segs = m.textContent.match(/[^，。！？、；：,.!?;:\s]+[，。！？、；：,.!?;:\s]*/g) || [m.textContent];
-        const L = Math.max(...segs.map((x) => [...x.trim()].length));
-        const size = Math.max(17, Math.min(base, Math.floor(m.clientWidth / (L * 1.04)))); // 1.04 = 一个字宽 + .04em 字距
-        m.style.fontSize = size + 'px';
-        // 缩到最小还放不下的长句：只让这一句在字间换行，否则标点会被单独挤到下一行
-        const fit = Math.floor(m.clientWidth / (size * 1.04));
-        if (L > fit) {
-          const text = m.textContent; let at = 0; m.textContent = '';
-          for (const x of segs) {
-            const from = text.indexOf(x, at);
-            m.append(text.slice(at, from));
-            if ([...x.trim()].length > fit) { const s = document.createElement('span'); s.className = 'c-long'; s.textContent = x; m.append(s); }
-            else m.append(x);
-            at = from + x.length;
-          }
-          m.append(text.slice(at));
-        }
+        fitLines(m);
+        // The brush lettering may still be on its way, and it is wider than the stand-in font.
+        window.NYS_WORKSHOP?.printable(m.textContent).then(() => m.isConnected && fitLines(m));
       }
       buzz(15); tick();
     }
