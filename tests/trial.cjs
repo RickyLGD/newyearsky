@@ -26,7 +26,12 @@ console.log('Production entries, invite routing and legacy links passed');
 
 const rehearsal=read('test.html');
 assert.match(rehearsal,/data-rehearsal="1"/);
-assert.doesNotMatch(page,/data-rehearsal|rehearsal\.js/);
+assert.doesNotMatch(page,/data-rehearsal|rehearsal\.(js|css)/);
+for(const entry of [page,rehearsal]){
+  assert.match(entry,/href="workshop\.css/);
+  assert.match(entry,/src="workshop\.js[^"]*"><\/script>\s*<script defer src="app\.js/);
+}
+assert.doesNotMatch(read('workshop.js'),/nys_rehearsal_rpc|location\.replace|new URLSearchParams/);
 assert.doesNotMatch(rehearsal,/src="track\.js/);
 assert(rehearsal.indexOf('rehearsal.css')>rehearsal.indexOf('core.css'));
 const scripts=s=>[...s.matchAll(/<script defer src="([^"]+)/g)].map(m=>m[1]);

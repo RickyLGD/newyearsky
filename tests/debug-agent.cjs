@@ -5,7 +5,7 @@ const {webcrypto:crypto}=require('node:crypto');
 const source=file=>fs.readFileSync(__dirname+'/../'+file,'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const id='debugsky', noop=()=>{}, base='https://example.invalid/';
-function fixture(handler,params='',data=new Map(),{blocked=false,session,language='zh',workshop}={}){
+function fixture(handler,params='',data=new Map(),{blocked=false,session,language='zh',workshop,production=false}={}){
   let lastTimeout,restoreFromQuiz;const attempts=new Map(),gaps=[];
   const calls=[],views=[],controls={},timers=[],events=[],listeners={},polls=new Map();
   let failWrite=blocked,api,redirect,mounts=0;
@@ -42,7 +42,8 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session,languag
       return {ok:status===200,status,json:async()=>r};
     }};
   if(workshop===null)document.documentElement.dataset={rehearsal:'1'};
-  if(workshop){document.documentElement.dataset={rehearsal:'1'};env.NYS_REHEARSAL={init:noop,render:noop,...workshop};}
+  if(workshop)env.NYS_WORKSHOP=workshop;
+  if(workshop&&!production){document.documentElement.dataset={rehearsal:'1'};env.NYS_REHEARSAL={init:noop,render:noop,...workshop};}
   env.window=env;
   if(session)env.sessionStorage={getItem:k=>session.get(k)??null,setItem:(k,v)=>session.set(k,v)};
   vm.createContext(env);
@@ -60,7 +61,7 @@ const sky=(unlocked=false)=>({id,role:'owner',owner_name:'QA',items:[],count:0,u
 const tests={
   async welcomeFlow(){
     let invites=0,start;
-    const session=new Map(),workshop={invite(stage,name,seen,begin){invites++;start=()=>{seen();begin()}}};
+    const session=new Map(),workshop={invite(stage,name,begin){invites++;start=begin}};
     const friend=()=>({...sky(),role:'friend'}),options={session,workshop};
     const first=fixture(friend,'?s='+id,new Map(),options);
     await tick();assert.equal(invites,1);assert.equal(first.mounts(),0);
@@ -72,6 +73,21 @@ const tests={
     await tick();assert.equal(invites,1);
     assert.equal(again.mounts(),1);assert.equal(draft.mounts(),1);
     assert.equal(owner.mounts(),0);assert.equal(sent.mounts(),0);
+  },
+  async productionWelcome(){
+    const names=[], data=new Map(), workshop={invite:(_,name)=>names.push(name)};
+    const open=(key,opts={})=>fixture(()=>({...sky(),id:key,owner_name:key,role:'friend'}),'?s='+key,data,{production:true,workshop,...opts});
+    open(id);await tick();
+    assert.equal(data.get('nys.welcomed.'+id),'1');
+    const reopened=open(id);
+    open('another');
+    await tick();assert.equal(reopened.mounts(),1);
+    assert.deepEqual(names,[id,'another']);
+    const session=new Map();
+    open('blocked',{blocked:true,session});await tick();
+    const retry=open('blocked',{blocked:true,session});await tick();
+    assert.equal(retry.mounts(),1);
+    assert.deepEqual(names,[id,'another','blocked']);
   },
   async missingSimulator(){
     const f=fixture(()=>assert.fail('unexpected request'),'?preview=1',new Map(),{workshop:null});

@@ -7,8 +7,8 @@
 
   // ---------- 本机存储：所有键以 nys. 开头；读写失败（隐私模式等）就退回内存 ----------
   const rehearsal = document.documentElement.dataset?.rehearsal === '1';
-  const workshop = rehearsal && window.NYS_REHEARSAL;
-  const preview = workshop?.preview;
+  const workshop = window.NYS_WORKSHOP;
+  const preview = rehearsal && window.NYS_REHEARSAL?.preview;
   if (rehearsal && !preview) {
     const request = new URLSearchParams(location.search);
     if (request.get('preview') === '1' && !request.has('s')) {
@@ -553,14 +553,16 @@
     let initial=[];
     try{initial=JSON.parse(store.get('answers.'+skyId)||'[]')}catch{}
     if(!Array.isArray(initial)||initial.length>3||initial.some(i=>!Number.isInteger(i)||i<0||i>5))initial=[];
-    if(onArrival && workshop && !initial.length && (preview||!sess.get('welcomed.'+skyId))){
-      workshop.invite(stage,app.data.owner_name,()=>{
-        if(!preview)sess.set('welcomed.'+skyId,'1');
-      },()=>openSigns(),()=>privatePanel(false));
+    const welcomeKey='welcomed.'+skyId;
+    const restore=preview?null:()=>privatePanel(false);
+    if(onArrival && workshop && !initial.length && (preview||!(store.get(welcomeKey)||sess.get(welcomeKey)))){
+      workshop.invite(stage,app.data.owner_name,()=>openSigns(),restore);
+      // Count the first display, even if a friend closes WeChat before tapping.
+      if(!preview && (rehearsal||!store.set(welcomeKey,'1')))sess.set(welcomeKey,'1');
       return;
     }
     track('sign_open');
-    SkySigns.mount({owner:app.data.owner_name,track,initial,workshop,restore:preview?null:()=>privatePanel(false),
+    SkySigns.mount({owner:app.data.owner_name,track,initial,workshop,restore,
       save:a=>store.set('answers.'+skyId,JSON.stringify(a)),
       submit:sky.sendSign,manual:sky.customize,close:()=>{sky.tick();$('mainBtn').focus({preventScroll:true})}});
   }
