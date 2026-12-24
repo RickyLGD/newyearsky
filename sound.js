@@ -5,11 +5,11 @@ window.installSkySound=function(getGraph){
   const clips=new Map();
   let uiQuietUntil=0,last=-1,playing=false;
   const enabled=()=>active&&!blocked&&!document.hidden;
-  function volume(){
+  function volume(ease=.025){
     if(!bed)return;
     const t=ctx.currentTime,g=bed.gain;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(enabled() ? .22:0,t,.025);
+    g.setTargetAtTime(enabled() ? .22:0,t,ease);
   }
   // Fetch and decode silently. Only a trusted user gesture can start a source.
   function load(){
@@ -40,7 +40,8 @@ window.installSkySound=function(getGraph){
       if(!enabled())return;
       const source=ctx.createBufferSource();
       source.buffer=buffer;source.loop=true;source.loopStart=1.14;
-      source.connect(bed);volume();source.start(0,1.14);music=source;
+      // Rise gently: a loop that jumps in at full volume sounds like a mistake.
+      source.connect(bed);volume(.35);source.start(0,1.14);music=source;
     }catch{track=null}finally{playing=false}
   }
   function wake(){
@@ -59,7 +60,8 @@ window.installSkySound=function(getGraph){
     if(!ctx)return;
     volume();
     bus.gain.setTargetAtTime(enabled() ? .45:0,ctx.currentTime,.009);
-    if(!enabled()){ctx.suspend().catch(()=>{})}
+    // Let the fade finish, so the sound does not end in a click.
+    if(!enabled())setTimeout(()=>{if(!enabled())ctx.suspend().catch(()=>{})},80);
   }
   document.addEventListener('visibilitychange',update);
   document.addEventListener('keydown',e=>{
@@ -138,5 +140,12 @@ window.installSkySound=function(getGraph){
   }
   if(window.WeixinJSBridge)fromWeChat();
   else document.addEventListener('WeixinJSBridgeReady',fromWeChat,{once:true});
-  return {cue,enabled,block(v){blocked=forced||v;update()}};
+  // Before a page load that cannot be avoided: fade everything, then go.
+  function leave(go){
+    if(!ctx||!enabled()||ctx.state!=='running')return go();
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setTargetAtTime(0,ctx.currentTime,.05);
+    setTimeout(go,240);
+  }
+  return {cue,enabled,leave,block(v){blocked=forced||v;update()}};
 };

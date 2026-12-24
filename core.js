@@ -153,6 +153,7 @@
   window.Sky = { shapeR, nian, clamp, back, SHAPE_NAME };
   const sound=window.installSkySound?.(()=>{audio();return ac&&{ctx:ac,bus:master};});
   window.Sky.cue = (kind,i) => sound?.cue(kind,i);
+  window.Sky.leave = (go) => sound?.leave ? sound.leave(go) : go();
   window.Sky.mute = (v) => { soundOn = !v; sound?.block(v); }; // 测试时 ?mute=1 关声音
   window.Sky.buzz = (p) => buzz(p);
   window.startSky = function (T) {

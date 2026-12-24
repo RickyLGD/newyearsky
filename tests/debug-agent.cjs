@@ -8,7 +8,7 @@ const id='debugsky', noop=()=>{}, base='https://example.invalid/';
 function fixture(handler,params='',data=new Map(),{blocked=false,session,language='zh',workshop,production=false}={}){
   let lastTimeout,restoreFromQuiz;const attempts=new Map(),gaps=[];
   const calls=[],views=[],controls={},timers=[],events=[],listeners={},polls=new Map();
-  let failWrite=blocked,api,redirect,mounts=0;
+  let failWrite=blocked,api,redirect,mounts=0;const pushed=[];
   function el(name){
     const classes=new Set();
     return controls[name]??={hidden:true,value:'',dataset:{},style:{},insertAdjacentHTML:noop,
@@ -22,7 +22,7 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session,languag
   const localStorage={getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k),
     setItem(k,v){if(failWrite)throw Error('QuotaExceededError');data.set(k,v)}};
   const env={WB:{},warmBloom:noop,NYS_CONFIG:{api:'/proxy',url:'https://direct.invalid'},crypto,document,location,localStorage,
-    navigator:{language,userAgent:'MicroMessenger'},history:{replaceState:noop},URL,URLSearchParams,
+    navigator:{language,userAgent:'MicroMessenger'},history:{replaceState:noop,pushState:(_,__,url)=>pushed.push(url)},URL,URLSearchParams,
     AbortController,addEventListener:(t,f)=>listeners[t]=f,
     setTimeout(f,ms){
       if(f.name==='retryLoad'){const token=Symbol();attempts.set(token,f);return token}
@@ -54,7 +54,7 @@ function fixture(handler,params='',data=new Map(),{blocked=false,session,languag
     online:()=>listeners.online(),hidden:v=>document.hidden=v,periodic:()=>timers.at(-1)(),
     restore:()=>restoreFromQuiz(),gaps,attempts,retry(){const [k,fn]=attempts.entries().next().value;attempts.delete(k);fn()},
     polls,poll(){const [token,fn]=polls.entries().next().value;polls.delete(token);fn()},
-    refresh:()=>document.visibilitychange(),block:v=>failWrite=v,redirect:()=>redirect};
+    refresh:()=>document.visibilitychange(),block:v=>failWrite=v,redirect:()=>redirect,pushed,location};
 }
 const sky=(unlocked=false)=>({id,role:'owner',owner_name:'QA',items:[],count:0,unlocked,
   now:new Date().toISOString(),unlock_at:'2026-12-31T16:00:00Z'});
@@ -348,6 +348,24 @@ const tests={
     assert.equal(f.calls[3].body.p_friend_key,f.calls[1].body.p_friend_key);
     const edited=await f.api.add({msg:'different',name:'',ink:0,shape:'ju'});
     assert.equal(edited.error,'already_sent');
+  },
+  // Going from a friend's sky to one's own must not load a page: that cuts the music.
+  async ownSkyWithoutReload(){
+    const mine={id:'one',message:'QA',shape:'ju',tube:0,signer:''};
+    const friend={...sky(),role:'friend',owner_name:'Host',mine,count:1};
+    const sent={items:[{mine:true}]},href=base+'?s='+id;
+    const fresh=fixture(()=>friend,'?s='+id);await tick();
+    fresh.api.main(sent);
+    assert.equal(fresh.location.href,href);assert.equal(fresh.redirect(),undefined);
+    assert.equal(fresh.pushed.length,1);assert(!fresh.pushed[0].includes(id));
+    assert.equal(fresh.views.at(-1).view,'owner');assert.equal(fresh.views.at(-1).owner,'');
+    const own='myownsky1',data=new Map([['nys.mine',own],['nys.owner.'+own,'k'.repeat(48)]]),session=new Map();
+    const back=fixture(({body})=>body.p_id===own?{...sky(),id:own,owner_name:'Me'}:friend,'?s='+id,data,{session});
+    await tick();back.api.main(sent);await tick();
+    assert.equal(back.location.href,href);assert.equal(back.redirect(),undefined);
+    assert(back.pushed[0].endsWith('?s='+own));assert.equal(back.views.at(-1).owner,'Me');
+    assert.equal(back.el('shareWrap').hidden,false);
+    assert.match(back.el('shareWraph2').textContent,/Host/);
   },
   async midnight(){
     let release;

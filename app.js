@@ -495,7 +495,7 @@
       // 零点后才新开的夜空：开它的人不演。陪着数过倒数、只是后台先回了话：照样演完整版。其他（零点后才第一次打开）：迟到版
       if (!justMade) celebrate(app.sawCount ? 'full' : 'late'); // 同步演：迟到版的“元旦快乐！”直接顶替平常那句，不先闪一下
     }
-    if (firstLoad && app.mode==='owner' && (justMade || qs.has('reply'))) openShare();
+    if (firstLoad && app.mode==='owner' && (justMade || replying)) openShare();
   }
   // 零点仪式。full：陪着数到零点的人——撕页、朱红大印章、年兽跳、孔明灯、流星；late：零点后才第一次打开——只有灯、跳和一句“元旦快乐”
   // 不放烟花（烟花一次只放一支、只放朋友的）
@@ -580,8 +580,27 @@
     // 自己还没有夜空：回首页并直接弹出“开一片跨年夜空”，少点一下
     track('return_invite_start');
     sess.set('returnTo',app.data.owner_name);
-    location.href = mine && store.get('owner.' + mine) ? skyUrl(mine)+'&reply=1' : baseUrl() + '?new=1&reply=1';
+    // Stay on this page: loading a new one cuts the music off and starts it again.
+    replying = true;
+    stopUnlockPoll(); clearTimeout(retryTimer); retryTimer = null; retryCount = 0; readVersion++;
+    Object.assign(app, { data: null, sawCount: false, zeroAt: 0, cheerUntil: 0, unlockAt: DEFAULT_UNLOCK });
+    clearTimeout(speak.t); sayOver = null; sayKey = '';
+    document.getElementById('cardWrap').hidden = true; document.getElementById('toast').hidden = true;
+    if (window.SkyMotion && SkyMotion.setLively) SkyMotion.setLively(false);
+    if (sky.st) Object.assign(sky.st, { busy: false, armed: false }); // a firework still in the air must not hold up the new sky
+    skyId = mine && store.get('owner.' + mine) ? mine : null;
+    history.pushState(null, '', location.pathname + (skyId ? '?s=' + skyId : ''));
+    if (!skyId) { landing(); setTimeout(() => { if (app.mode === 'landing') openCreate(false); }, 450); return; }
+    app.mode = 'loading'; document.title = t('docTitleLoading');
+    sky.load({ view: 'owner', owner: '', count: 0, after: false, items: [] });
+    refresh();
   }
+  // Fade the music before a page load that cannot be avoided.
+  const leave = (go) => window.Sky?.leave ? Sky.leave(go) : go();
+  // Back returns to the friend's sky.
+  window.addEventListener('popstate', () => {
+    if (!preview && (new URLSearchParams(location.search).get('s') || null) !== skyId) leave(() => location.reload());
+  });
 
   // ---------- 开夜空、邀请：和放烟花同一种纸面板 ----------
   const stage = document.getElementById('stage');
@@ -664,7 +683,7 @@
   // focus：只有用户亲手点了按钮才自动聚焦（微信里没有点击也弹不出键盘，聚焦只会引起滚动）；preventScroll 防止面板上升途中把舞台滚走
   function openCreate(focus) {
     const nm = $('ownerName'); if (!nm.value) nm.value = store.get('signer') || ''; // 放过烟花的朋友：署名先填进来
-    if(qs.has('reply')&&sess.get('returnTo')){
+    if(replying&&sess.get('returnTo')){
       $('createWrap').querySelector('h2').textContent=lang==='zh'?'开一片自己的夜空':'Create your own sky';
       $('createBtn').querySelector('span').textContent=lang==='zh'?'开好后，邀对方回赠':'Create & invite them back';
     }
@@ -718,7 +737,7 @@
     if (r.role !== 'owner') return fail('badBackup');
     if (!rememberOwner(data.id, data.key)) return fail('storageFail');
     closePrivate();
-    location.replace(skyUrl(data.id));
+    leave(() => location.replace(skyUrl(data.id)));
   };
   $('createBtn').addEventListener('click', async () => {
     const name = $('ownerName').value.trim();
@@ -741,7 +760,7 @@
     track('sky_created', { sky_id: r.id, name_len: [...name].length });
     $('createWrap').hidden = true; document.getElementById('toast').hidden = true; justMade = true; await refresh();
   });
-  let justMade = false;
+  let justMade = false, replying = qs.has('reply');
 
   $('sgInvite').onclick=()=>{
     if(app.mode!=='owner')return;
@@ -754,7 +773,7 @@
     skyPrint({owner:app.data.owner_name,results:SkySigns.results(sky.st.items.filter(x=>x.opened))});
   });
   function openShare() {
-    const to=qs.has('reply')?sess.get('returnTo'):null;
+    const to=replying?sess.get('returnTo'):null;
     if(to)sess.set('returnTo','');
     $('shareWrap').querySelector('h2').textContent=to?(lang==='zh'?'邀请 '+to+' 回赠':'Invite '+to+' back'):t('shareTitle');
     $('shareLink').value = skyUrl(skyId);
